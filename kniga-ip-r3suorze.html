@@ -7604,7 +7604,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261129-4820';
+const APP_BUILD='20261129-4825';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -8642,9 +8642,12 @@ function jGroups(ops,rowH){
   const M=jMonths(ops),all=!!(ui.fm||ui.q||ui.fk),jo=ui.jopen||(ui.jopen={});
   const ord=`<div class="row noprint" style="margin:0 0 6px;gap:6px"><button class="sm ${S.jAsc?'jon':'ghost'}" data-act="j-ord" data-v="1">С 1-го числа (сверху вниз)</button><button class="sm ${S.jAsc?'ghost':'jon'}" data-act="j-ord" data-v="0">Сначала последние</button>${jvTog()}</div>`;
   const bar=ord+(M.length>1?`<div class="row noprint" style="margin:0 0 8px;gap:6px"><button class="sm ghost" data-act="jm-all" data-v="1">Раскрыть все месяцы и записи</button><button class="sm ghost" data-act="jm-all" data-v="0">Свернуть все</button></div>`:'');
-  return `<div class="jvw jv-${vwJ()}">`+bar+M.map((m,ix)=>{
+  const LIM=ui.jn===undefined?100:+ui.jn,tot=ops.length;let rem=(LIM>0&&tot>LIM)?LIM:1e9;
+  const lim=tot>50?`<div class="row noprint jlim" style="margin:0 0 8px;gap:6px;align-items:center"><span style="font-weight:700">Показывать:</span>${[50,100].map(n=>`<button class="sm ${LIM===n?'jon':'ghost'}" data-jn="${n}">${n}</button>`).join('')}<button class="sm ${LIM===0||tot<=LIM?'jon':'ghost'}" data-jn="0">Все (${tot})</button>${tot>LIM&&LIM>0?`<small style="color:#6a5a20">Показаны ${LIM} из ${tot}: новые сверху, остальные скрыты, чтобы страница открывалась быстрее.</small>`:''}</div>`:'';
+  return `<div class="jvw jv-${vwJ()}">`+bar+lim+M.map((m,ix)=>{
     const t=jSum(m.L),open=m.k in jo?jo[m.k]:(all&&M.length<=3);
-    return `<details class="jm" data-jm="${m.k}" ${open?'open':''}><summary><span class="jmn">${jMName(m.k)}</span><span class="jms"><b>${m.L.length}</b> ${plural(m.L.length,'запись','записи','записей')}${t.i?' · доходы '+fmt(t.i):''}${t.e?' · расходы '+fmt(t.e):''}${t.nd?` · <span style="color:#8a5a00">без документа: ${t.nd}</span>`:''}</span></summary>${vwGet()==='r'?jTbl(m.L):`<div class="jrows">${m.L.map(rowH).join('')}</div>`}</details>`}).join('')+'</div>';
+    const take=Math.min(m.L.length,rem);rem-=take;const ML=take<m.L.length?m.L.slice(0,take):m.L;const cut=m.L.length-take;
+    return `<details class="jm" data-jm="${m.k}" ${open?'open':''}><summary><span class="jmn">${jMName(m.k)}</span><span class="jms"><b>${m.L.length}</b> ${plural(m.L.length,'запись','записи','записей')}${t.i?' · доходы '+fmt(t.i):''}${t.e?' · расходы '+fmt(t.e):''}${t.nd?` · <span style="color:#8a5a00">без документа: ${t.nd}</span>`:''}</span></summary>${vwGet()==='r'?jTbl(ML):`<div class="jrows">${ML.map(rowH).join('')}</div>`}${cut>0?`<div class="hint noprint" style="margin:6px 0">Скрыто ещё ${cut} ${plural(cut,'запись','записи','записей')} этого месяца. <button class="sm" data-jn="0">Показать все</button></div>`:''}</details>`}).join('')+'</div>';
 }
 function jOpsFiltered(ip){
   let ops=opsOf(ip,true).slice();if(expOff(ip))ops=ops.filter(o=>o.kind!=='exp'&&o.kind!=='exp_other');
@@ -27419,8 +27422,8 @@ function wrap(){
 function dedupe(){try{document.querySelectorAll('#view .cx').forEach(cx=>{const N=[...cx.children].filter(e=>e.classList&&e.classList.contains('cxnav'));if(N.length>1){const keep=N.find(n=>n.querySelector('.cxn'))||N[N.length-1];N.forEach(n=>{if(n!==keep)n.remove()})}});document.querySelectorAll('#view .cxnav').forEach(nv=>{const seen=new Set();[...nv.querySelectorAll('button')].filter(b=>!b.closest('.cxg2')).forEach(b=>{const t=(b.querySelector('b')||b).textContent.trim().toLowerCase();seen.add(t)});nv.querySelectorAll('.cxg2>button').forEach(b=>{if(seen.has(b.textContent.trim().toLowerCase()))b.remove()})})}catch(e){}}
 let navST=0;
 document.addEventListener('scroll',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('cxnav'))navST=t.scrollTop},true);
-function hdh(){try{const h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--hdh',h.offsetHeight+'px')}catch(e){}}
-window.addEventListener('resize',hdh);
+let _hdt=0;function hdh(f){try{const t=performance.now();if(!f&&t-_hdt<400)return;_hdt=t;const h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--hdh',h.offsetHeight+'px')}catch(e){}}
+window.addEventListener('resize',()=>hdh(true));
 function keepNav(){hdh();const n=document.querySelector('#view .cx>.cxnav');if(n&&navST){n.scrollTop=navST;requestAnimationFrame(()=>{n.scrollTop=navST})}}
 const _sd=secDecorate;
 secDecorate=function(){const r=_sd.apply(this,arguments);wrap();dedupe();keepNav();return r};
@@ -27515,11 +27518,14 @@ const txt=e=>(e.textContent||'').trim().replace(/\s+/g,' ');
 
 const CAP={'Обучение и справка':'инструкция, чек-листы, тренажёр, памятка','Профиль предпринимателя':'ФИО, УНП, адрес, реквизиты','Налоговый режим':'подоходный или единый налог','Вид деятельности и книги':'какие книги учёта вам нужны','Режим расходов':'как учитываются расходы в книге','Вычеты':'на себя, на детей и иждивенцев','Параметры налога':'ставки, вычеты, пороги','Параметры зарплаты':'ставки, взносы, коэффициенты','Средняя зарплата по республике (Белстат)':'для предельной базы взносов ФСЗН','Праздничные дни':'для нормы рабочих дней','Нерабочие дни по переносам':'для переноса сроков','Банковские счета':'несколько счетов и банков','Договоры и оферты':'справочник договоров и ссылок','Дополнительные разделы на главной (обзор)':'что показывать на главной','Удаление записей списком':'массовое удаление записей','Резервная копия: сохранить и восстановить':'копия данных в файл','Память браузера':'сколько места занято','Excel и перенос данных':'выгрузка и перенос на другой компьютер','Как начисляется амортизация':'способы и сроки','Основное средство или предмет в составе оборотных средств':'как отличить','Оценка списания сырья и материалов':'способ оценки','Таблица по месяцам':'вычеты по месяцам','Подсказка':'как работает этот раздел'};
 function capOf(ht,hint){if(CAP[ht])return CAP[ht];if(hint){let t=txt(hint).replace(/\s*\?\s*$/,'');const m=t.match(/^(.{12,90}?[.!:])(\s|$)/);if(m)return m[1].replace(/[:]$/,'');if(t.length<=90)return t}return 'нажмите, чтобы развернуть'}
+const _hm=new WeakMap();const HH=e=>{if(_hm.has(e))return _hm.get(e);const h=e.offsetHeight;_hm.set(e,h);return h};
 function foldPage(){try{
+  /* сначала читаем все высоты одним проходом, потом меняем страницу: так браузер не пересчитывает вёрстку на каждом блоке */
+  document.querySelectorAll('#view .mgc,#view .cx>*').forEach(e=>{try{_hm.set(e,e.offsetHeight)}catch(x){}});
   const r=(location.hash||'').replace(/^#\//,'').split('?')[0];
   if(['mg','pf','td','crm'].includes(r)){
     document.querySelectorAll('#view .mgc').forEach(e=>{
-      if(e.dataset.c13f||e.closest('details')||e.closest('.cxnav')||e.classList.contains('fcz')||e.offsetHeight<=170)return;
+      if(e.dataset.c13f||e.closest('details')||e.closest('.cxnav')||e.classList.contains('fcz')||HH(e)<=170)return;
       const h=e.querySelector(':scope>h3');if(!h)return;const ht=txt(h);if(ht.length<4||ht.length>70)return;
       e.dataset.c13f='1';const d=document.createElement('details');d.className=e.className+' cfold noprint';d.setAttribute('style',e.getAttribute('style')||'');
       const hint=[...e.children].find(x=>x.classList&&x.classList.contains('hint'));
@@ -27533,14 +27539,14 @@ function foldPage(){try{
     /* пустое состояние CRM */
     if(e.classList.contains('ldem')){e.dataset.c13f='1';const d=document.createElement('details');d.className='card cfold';d.style.padding='10px 14px';d.innerHTML='<summary><span class="cft">Пока пусто</span><small></small></summary>';d.querySelector('small').textContent='заявки появятся здесь';e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='6px';c.appendChild(e);d.appendChild(c);return}
     /* длинные таблицы */
-    if(e.classList.contains('scroll')&&e.offsetHeight>300&&e.querySelector('table')){e.dataset.c13f='1';const ths=[...e.querySelectorAll('th')].slice(0,4).map(x=>txt(x)).filter(Boolean).join(', ');const d=document.createElement('details');d.className='card cfold noprint';d.style.padding='10px 14px';d.innerHTML='<summary><span class="cft">Таблица по месяцам</span><small></small></summary>';d.querySelector('small').textContent=CAP['Таблица по месяцам'];e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='6px';c.appendChild(e);d.appendChild(c);return}
+    if(e.classList.contains('scroll')&&HH(e)>300&&e.querySelector('table')){e.dataset.c13f='1';const ths=[...e.querySelectorAll('th')].slice(0,4).map(x=>txt(x)).filter(Boolean).join(', ');const d=document.createElement('details');d.className='card cfold noprint';d.style.padding='10px 14px';d.innerHTML='<summary><span class="cft">Таблица по месяцам</span><small></small></summary>';d.querySelector('small').textContent=CAP['Таблица по месяцам'];e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='6px';c.appendChild(e);d.appendChild(c);return}
     /* большие подсказки */
     if(e.tagName==='DIV'&&e.classList.contains('hint')&&txt(e).length>150&&!e.querySelector('input,select,button')){
       e.dataset.c13f='1';const d=document.createElement('details');d.className='card cfold noprint';d.style.padding='10px 14px';
       const t=txt(e);d.innerHTML='<summary><span class="cft"></span><small></small></summary>';let ti=capOf('',e);if(ti.length>64)ti=ti.slice(0,62).replace(/[\s,;:.-]+\S*$/,'')+'…';const nh=root.querySelectorAll('[data-hf]').length;d.dataset.hf='1';if(!ti||/нажмите|=/.test(ti)||ti.length<14||/…$/.test(ti))ti=nh?'Пояснение и правила расчёта':'Об этом разделе';d.querySelector('.cft').textContent=ti;d.querySelector('small').textContent='нажмите, чтобы прочитать полностью';
       e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='6px';c.appendChild(e);d.appendChild(c);return}
     /* крупные карточки с заголовком */
-    if(e.tagName==='DIV'&&e.classList.contains('card')&&!e.classList.contains('bkbar')&&e.offsetHeight>170&&!e.querySelector('.whact,.dhact')&&!(e.querySelectorAll('button[data-act]').length>=2&&!e.querySelector('input,select,textarea,table')&&txt(e).length<700)){
+    if(e.tagName==='DIV'&&e.classList.contains('card')&&!e.classList.contains('bkbar')&&HH(e)>170&&!e.querySelector('.whact,.dhact')&&!(e.querySelectorAll('button[data-act]').length>=2&&!e.querySelector('input,select,textarea,table')&&txt(e).length<700)){
       if(e.classList.contains('profc')){e.dataset.c13f='1';const d=document.createElement('details');d.className=e.className+' cfold';d.setAttribute('style',e.getAttribute('style')||'');d.innerHTML='<summary><span class="cft">Профиль предпринимателя</span><small>ФИО, УНП, адрес, реквизиты, система налогообложения</small></summary>';const c=document.createElement('div');[...e.children].forEach(x=>c.appendChild(x));d.appendChild(c);e.parentNode.replaceChild(d,e);return}
       let h=e.firstElementChild;if(!h)return;let ht=txt(h);if(!/^(B|H2|H3|H4|STRONG)$/.test(h.tagName)||ht.length<6){const sm=[...e.children].find(x=>/^(B|H2|H3|H4|STRONG)$/.test(x.tagName)&&txt(x).length>=6);if(sm){h=sm;ht=txt(h)}else{ht=txt(e).slice(0,48).replace(/\s\S*$/,'');h=null}}if(ht.length<6||ht.length>70||!/^[«A-Za-zА-Яа-яЁё]/.test(ht)||/\d{1,3}(\s?\d{3})*,\d{2}/.test(ht)||/[а-яa-z)][А-ЯA-Z]/.test(ht)||/(Доходы \(графа|Оформлено на сумму)/.test(ht))return;
       e.dataset.c13f='1';const d=document.createElement('details');d.className=e.className+' cfold';d.setAttribute('style',e.getAttribute('style')||'');
@@ -38852,7 +38858,7 @@ function sidefix(){try{
    g.insertAdjacentElement('afterend',c)}}
  const dh=nav.querySelector(':scope>.cxdh');if(dh){if(ui.dhOpen===undefined)dh.open=true;nav.insertAdjacentElement('afterbegin',dh)}
 }catch(e){}}
-const _r7=render;render=function(){const r=_r7.apply(this,arguments);[0,250,800].forEach(t=>setTimeout(sidefix,t));return r};
+const _r7=render;render=function(){const r=_r7.apply(this,arguments);[0,350].forEach(t=>setTimeout(sidefix,t));return r};
 })()}catch(e){console.warn('3.907',e)}
 /* 3.909: закрытие месяца: перенос итогов с книг с выбором книги */
 try{(function(){
@@ -38920,15 +38926,17 @@ function tables(){const v=document.getElementById('view');return v?[...v.querySe
 function apply(){try{
  const v=document.getElementById('view');if(!v)return;const bar=v.querySelector('#bkscale');const T=tables();if(!T.length){if(bar)bar.remove();return}
  const m=mode();let shown=100;
+ const sig=m+'|'+T.map(t=>t.parentElement.clientWidth+':'+t.rows.length+':'+t.offsetWidth).join(',');if(v.__bksig===sig&&bar&&bar.querySelector('[data-bkv]')&&bar.querySelector('[data-bkv]').textContent)return;
  T.forEach(t=>{t.style.zoom='';});
  if(m==='fit'){
   let z=1;T.forEach(t=>{const s=t.parentElement;const w=s.scrollWidth,c=s.clientWidth;if(c>0&&w>c+1)z=Math.min(z,c/w)});
   z=Math.max(MIN,Math.floor(z*100)/100);
   if(z<1){T.forEach(t=>{t.style.zoom=z});
    // повторная проверка: если ещё есть прокрутка, уменьшаем шагом
-   for(let i=0;i<6;i++){let over=false;T.forEach(t=>{const s=t.parentElement;if(s.scrollWidth>s.clientWidth+1)over=true});if(!over||z<=MIN)break;z=Math.max(MIN,Math.round((z-.04)*100)/100);T.forEach(t=>{t.style.zoom=z})}}
+   for(let i=0;i<2;i++){let over=false;T.forEach(t=>{const s=t.parentElement;if(s.scrollWidth>s.clientWidth+1)over=true});if(!over||z<=MIN)break;z=Math.max(MIN,Math.round((z-.04)*100)/100);T.forEach(t=>{t.style.zoom=z})}}
   shown=Math.round(z*100);
  }else{T.forEach(t=>{t.style.zoom=m});shown=Math.round(m*100)}
+ v.__bksig=m+'|'+T.map(t=>t.parentElement.clientWidth+':'+t.rows.length+':'+t.offsetWidth).join(',');
  if(bar){const b=bar.querySelector('[data-bkv]');if(b)b.textContent=shown+'%';const f=bar.querySelector('[data-bks="fit"]');if(f)f.classList.toggle('ghost',m!=='fit');const mn=bar.querySelector('[data-bks="menu"]');if(mn)mn.textContent=document.body.classList.contains('bksb0')?'Показать меню':'Скрыть меню'}
 }catch(e){console.warn('bk910',e)}}
 function mount(){try{
@@ -38949,7 +38957,7 @@ document.addEventListener('click',e=>{const K=e.target.closest&&e.target.closest
  else if(a==='menu'){const on=document.body.classList.toggle('bksb0');LS('bk910m',on?'1':'0')}
  apply();setTimeout(apply,60)},true);
 if(LS('bk910m')==='1')document.body.classList.add('bksb0');
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,250,800,1700].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{[90,500].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
 let rt=null;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(apply,150)});
 document.addEventListener('toggle',e=>{if(e.target&&e.target.tagName==='DETAILS')setTimeout(apply,30)},true);
 try{HELP_ADD['Книги: масштаб и ширина']='<p>Над таблицей книги есть панель «Масштаб книги». «По ширине экрана» сама подбирает масштаб, чтобы все графы (дата, назначение, суммы) были видны без прокрутки. Кнопки «−» и «+» меняют масштаб вручную, «100%» возвращает обычный размер. «Скрыть меню» убирает левую колонку и отдаёт её место таблице. Выбор запоминается на этом устройстве и действует для всех книг.</p>'}catch(e){}
@@ -39013,7 +39021,7 @@ function clean(){try{
  if(g==='rep'||g==='all'||g==='oth'||g==='forms'){/* на страницах книг и справочных видов нет смысла в кнопках загрузки */
   if(g==='rep'){const rows=[...v.querySelectorAll('.row,.dhact,.dhrow')].filter(r=>!r.closest('.cxnav,.cx>.cxnav')&&[...r.querySelectorAll('button')].some(b=>/^Составить документ$/.test(b.textContent.trim()))&&[...r.querySelectorAll('button')].some(b=>/Вставить таблицу/.test(b.textContent)));rows.forEach(r=>r.remove())}}
 }catch(e){console.warn('3.913',e)}}
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,250,800,1700].forEach(t=>setTimeout(clean,t))}catch(e){}return r};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,350].forEach(t=>setTimeout(clean,t))}catch(e){}return r};
 })()}catch(e){console.warn('3.913',e)}
 /* 3.914: ширина по разделам, пустой значок плитки, меньше прыжков, CRM-плитки */
 try{(function(){
@@ -39026,7 +39034,7 @@ const FB='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" 
 function wide(){try{if(typeof route==='function'&&route()!=='book')return false;if(ui.bk==='docs')return !!(ui.dh&&ui.dh.g==='rep');return /^(kudir|usnbook|goods|raw|os|nma|mbp|tovotch|stock|sum|reps|indecl|usndecl|endecl|vv|vat|orgtax|stat)$/.test(ui.bk||'')}catch(e){return false}}
 function fix(){try{document.body.classList.toggle('wideBk',wide());document.body.classList.toggle('hubBk',route()==='book'&&ui.bk==='hub');
  document.querySelectorAll('#view .ptiles>button').forEach(b=>{const v=b.querySelector(':scope>svg');if(!v||!v.children.length){const t=document.createElement('div');t.innerHTML=FB;if(v)v.replaceWith(t.firstChild);else b.insertBefore(t.firstChild,b.firstChild)}})}catch(e){}}
-let wt=0;const _r=render;render=function(){const r=_r.apply(this,arguments);fix();try{sidefix()}catch(e){}try{document.body.classList.remove('navwait')}catch(e){}[0,250,800].forEach(t=>setTimeout(fix,t));return r};
+let wt=0;const _r=render;render=function(){const r=_r.apply(this,arguments);fix();try{sidefix()}catch(e){}try{document.body.classList.remove('navwait')}catch(e){}[0,350].forEach(t=>setTimeout(fix,t));return r};
 window.addEventListener('hashchange',()=>setTimeout(fix,0));
 fix();
 })()}catch(e){console.warn('3.914',e)}
@@ -39548,7 +39556,7 @@ window.aiImpOpen=function(kind0){
    root.innerHTML='';render(true);toast(msg,7000)}catch(err){console.warn('3.935',err);toast('Не удалось загрузить: проверьте формат строк',6000)}}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiimp]');if(!b)return;e.preventDefault();e.stopPropagation();window.aiImpOpen(b.dataset.aiimp)},true);
 function mount(){try{const r=document.body.dataset.r||'';if(r!=='mg'&&r!=='pf')return;const t=document.querySelector('#view .c11t');if(!t||t.querySelector('[data-aiimp]'))return;const bs=t.querySelectorAll('button'),src=bs[bs.length-1];if(!src)return;const c=src.cloneNode(true);[...c.attributes].forEach(a=>{if(/^data-/.test(a.name))c.removeAttribute(a.name)});c.setAttribute('data-aiimp',r);const bb=c.querySelector('b'),sm=c.querySelector('small');if(bb)bb.textContent='Из нейросети';if(sm)sm.textContent='Загрузить данные списком';t.appendChild(c)}catch(e){}}
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,200,700].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,350].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
 HELP_ADD['Загрузка данных из нейросети: реклама, воронки, личные финансы']='<p>В «Управленческом учёте» и «Личных финансах» среди плиток вверху есть кнопка «Из нейросети». Порядок: 1) откройте её и нажмите «Скопировать запрос для нейросети» (или «Посмотреть запрос», если копирование не сработало); 2) вставьте запрос в ChatGPT, Claude или другую нейросеть и дайте ей свои данные или обсудите планы; 3) вставьте её ответ в окно или загрузите файлом (txt, csv, Excel) и нажмите «Загрузить».</p><p><b>Реклама.</b> Нейросеть возвращает таблицу: Дата, Канал, Кампания, Затраты, Показы, Клики, Обращения, Покупки, Выручка. Можно по дням или через день. Перед записью приложение показывает итоги и пропускает повторы.</p><p><b>Воронки.</b> Строка «Воронка» описывает воронку (название, чек, себестоимость, этапы), строки «Данные» дают числа по этапам за месяц. Если воронка изменилась, опишите её заново.</p><p><b>Личные финансы.</b> Строки: Бюджет, Цель, Актив, Долг, Плановый доход, Доход, Расход. Категории и виды активов запрос подставляет из вашей программы. Цели, активы и долги с тем же названием обновляются, а не дублируются.</p>';
 try{HELP_ORDER.forEach(g=>{const i=g[1].indexOf('Управленческий учёт');if(i>=0&&!g[1].includes('Загрузка данных из нейросети: реклама, воронки, личные финансы'))g[1].splice(i+1,0,'Загрузка данных из нейросети: реклама, воронки, личные финансы')})}catch(e){}
 })()}catch(e){console.warn('3.935',e)}
@@ -39589,7 +39597,7 @@ function mount(){try{const v=document.getElementById('view');if(!v)return;const 
  d.innerHTML='<summary><span class="sgi">?</span><span><b>Инструкция: '+g[0]+'</b><small>'+g[1]+'</small></span><span class="sgm"></span></summary><ol>'+g[2].map(x=>'<li>'+x+'</li>').join('')+'</ol><div class="sgb"><button type="button" class="sm ghost" data-gfull="'+k+'">Полная инструкция</button></div>';
  const anchor=v.querySelector('.c11t')||v.querySelector('.cx>h2')||v.querySelector('h2');
  if(anchor&&anchor.parentElement){const cx=anchor.closest('.cx');if(anchor.classList.contains('c11t'))anchor.parentElement.insertBefore(d,anchor.nextSibling);else anchor.parentElement.insertBefore(d,anchor.nextSibling)}else v.insertBefore(d,v.firstChild)}catch(e){console.warn('3.936',e)}}
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,120,300].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{[0,300].forEach(t=>setTimeout(mount,t))}catch(e){}return r};
 HELP_ADD['Инструкция внутри раздела']='<p>В каждом разделе под заголовком есть широкая плитка «Инструкция». Она свёрнута: нажмите, чтобы открыть пошаговый порядок работы с разделом. Кнопка «Все инструкции» ведёт в общую справку.</p>';
 })()}catch(e){console.warn('3.936',e)}
 /* 3.937: вопросы тренажёра про новые разделы */
@@ -40137,6 +40145,8 @@ details.gmore951>summary:before{content:"▸ ";color:var(--gb,#d4a017)}details.g
 #modalRoot .sheet textarea:not(#_){margin-bottom:12px}
 #modalRoot .sheet button+.hint:not(#_),#modalRoot .sheet .row+.hint:not(#_){margin-top:14px!important}
 #view .hint:not(#_)+.row,#view .hint:not(#_)+button{margin-top:10px!important}
+#view>*:not(#_):not(#__){animation-duration:.12s!important;animation-delay:0s!important}
+#modalRoot .sheet:not(#_),#modalRoot .modal:not(#_){animation-duration:.15s!important}
 @media print{.more951{display:none}.clamp951{display:block!important;overflow:visible}}`;document.head.appendChild(st);
 const SEL='.hint,.fmtHint,.mgcap,.mgin,.sub2';
 const dn951=new WeakSet();
@@ -40170,6 +40180,8 @@ try{(function(){const _o=impPre;impPre=function(k,go){
   <div class="row" style="gap:6px;flex-wrap:wrap"><button class="red" id="prGo">Выбрать файл</button><button class="sm" id="prHelp">Образец и инструкция для нейросети</button><button class="ghost" id="prX">Отмена</button></div></div></div>`;
   $('#prX').onclick=()=>{root.innerHTML=''};$('#prHelp').onclick=()=>impHelp(k);
   $('#prGo').onclick=()=>{if($('#prNo').checked){S.impNoPre=S.impNoPre||{};S.impNoPre[k]=1;save()}root.innerHTML='';go()}}})()}catch(e){console.warn('3.951b',e)}
+/* 3.954: журнал: показывать 50/100/все записей */
+try{document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-jn]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();ui.jn=+b.dataset.jn;const y=window.scrollY;render(true);window.scrollTo(0,y)},true)}catch(e){console.warn('3.954',e)}
 /* 3.885: боковой список «Виды документов» (с количеством и развёрнутый) виден на всех закладках разделов */
 try{(function(){
 const _dhZ=docHub;docHub=function(ip){const h=_dhZ.apply(this,arguments);
