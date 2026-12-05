@@ -2205,8 +2205,7 @@ function navBack(){
   _rt=t.r;try{history.replaceState(null,'','#/'+t.r)}catch(e){}
   _nav.skip=true;try{$('#modalRoot').innerHTML=''}catch(e){}
   render();window.scrollTo(0,(t.r==='crm'&&!ui.crmc&&ui.crmY)?ui.crmY:(t.y||0))}
-function acqBackChk(){if(!ui.acqBack)return;if(location.hash!==ui.acqHash){ui.acqBack=0;return}
-  setTimeout(()=>{if(!ui.acqBack)return;const r=document.getElementById('modalRoot'),p=document.getElementById('prnRoot');if(r&&!r.innerHTML.trim()&&!(p&&p.innerHTML.trim())&&!document.querySelector('.modal'))acqView()},200)}
+function acqBackChk(){ui.acqBack=0}
 function render(keep){try{navTrack()}catch(e){}try{return render0(keep)}finally{try{navAfter()}catch(e){}try{acqBackChk()}catch(e){}}}
 
 /* ===== Нижнее меню: конструктор ===== */
@@ -7613,7 +7612,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261205-4881';
+const APP_BUILD='20261205-4888';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -14234,7 +14233,7 @@ function acqCrm(){
 /* ===== Деньги: расчётные счета и касса, остатки на дату, контроль загрузки выписок ===== */
 const finOf=ip=>{ip.fin=ip.fin||{};ip.fin.acc=ip.fin.acc||[];ip.fin.mv=ip.fin.mv||[];ip.fin.stm=ip.fin.stm||[];return ip.fin};
 const finBankAccs=ip=>finOf(ip).acc.filter(a=>a.type==='bank');
-const finAccLabel=a=>(a.name||'Счёт')+(a.bank&&a.bank!==a.name?' · '+a.bank:'')+(a.num?' ('+String(a.num).slice(-4)+')':'');
+const finAccLabel=a=>(a.name||'Счёт')+(a.bank&&a.bank!==a.name&&String(a.bank).indexOf(a.name||'\u0001')<0?' · '+a.bank:'')+(a.num?' ('+String(a.num).slice(-4)+')':'');
 function opAcctMap(ip){const m={};finOf(ip).mv.forEach(x=>{if(x.key)m[x.key]=x.acct});return m}
 function bkAccCode(ip){const I=BNK.info||{},sel=BNK.acct;if(sel&&sel!=='__new'){const a=finOf(ip).acc.find(x=>x.id===sel);if(a)return a.num||a.id}return I.acc||''}
 function bkRekey(){const ip=cur(),R=BNK.rows,I=BNK.info;if(!R||!I)return;const code=bkAccCode(ip),have=new Set((ip.ops||[]).map(o=>o.bankKey).filter(Boolean));
@@ -14286,10 +14285,15 @@ function finCheck(ip,I,R){
   const res={acc:a||null,from,to,isNew:!a,expected:null,diff:null,after:null};
   if(a&&from>(a.openDate||'0000-00-00')&&isFinite(I.open)){res.expected=finBalAt(ip,a,dAdd(from,-1));res.diff=r2(I.open-res.expected)}
   return res}
+function bnShort(b){b=String(b||'').trim();const m=b.match(/[«"“]([^»"”]+)[»"”]/);return (m?m[1]:b).replace(/^((ОАО|ЗАО|ОДО|ООО|ИП|АСБ)\s+)+/i,'').trim()}
+function bnAutoName(ip,iban,bankName){const F=finOf(ip);let b=null;try{b=bankByIban(iban)}catch(e){}
+  const base=bnShort(bankName||(b?b.bank:''));if(!base)return '';
+  const same=F.acc.filter(x=>x.type==='bank'&&(x.name===base||String(x.name||'').indexOf(base+' ')===0));
+  return same.length&&iban?base+' ('+String(iban).slice(-4)+')':base}
 function finStmt(ip,I,R){
   const F=finOf(ip),ck=finCheck(ip,I,R),from=ck.from,to=ck.to;
   let a=ck.acc;
-  if(!a){const nb=F.acc.filter(x=>x.type==='bank').length;a={id:uid(),type:'bank',name:(BNK.newName||'').trim()||(BNK.newBank||'').trim()||('Счёт '+(nb+1)),bank:(BNK.newBank||'').trim(),cur:I.cur||'BYN',num:I.acc||(BNK.newNum||'').replace(/\s+/g,''),open:isFinite(I.open)?I.open:0,openDate:from};F.acc.push(a)}
+  if(!a){const nb=F.acc.filter(x=>x.type==='bank').length;a={id:uid(),type:'bank',name:(BNK.newName||'').trim()||(BNK.newBank||'').trim()||bnAutoName(ip,I.acc||BNK.newNum,I.bankName)||('Счёт '+(nb+1)),bank:(BNK.newBank||'').trim()||(function(){try{const b=bankByIban(I.acc||BNK.newNum);return b?bnShort(b.bank):bnShort(I.bankName)}catch(e){return ''}})(),cur:I.cur||'BYN',num:I.acc||(BNK.newNum||'').replace(/\s+/g,''),open:isFinite(I.open)?I.open:0,openDate:from};F.acc.push(a)}
   else if(from&&from<(a.openDate||'9999-12-31')&&isFinite(I.open)){a.open=I.open;a.openDate=from}
   const have=new Set(F.mv.map(m=>m.key).filter(Boolean));let added=0;
   R.forEach(x=>{if(have.has(x.key))return;const d=bkDate(x.o.dt);if(!d)return;const P=(x.o.pur||'').toUpperCase();
@@ -25492,7 +25496,7 @@ document.addEventListener('click',e=>{
   else if(a==='jm-all'){const v=b.dataset.v==='1';ui.jopen=ui.jopen||{};jMonths(jOpsFiltered(cur())).forEach(m=>ui.jopen[m.k]=v);ui.fo=v;render(true)}
   else if(a==='edit')opForm(ip.ops.find(o=>o.id===b.dataset.id));
   else if(a==='del'){if(confirm('Удалить операцию?')){ip.ops=ip.ops.filter(o=>o.id!==b.dataset.id);save();render()}}
-  else if(a==='close'){$('#modalRoot').innerHTML='';if(ui.acqBack)setTimeout(acqView,0)}
+  else if(a==='close'){$('#modalRoot').innerHTML='';ui.acqBack=0}
   else if(a==='mg')mgAct(b);
   else if(a==='pf')pfAct(b);
   else if(a==='crm')crmAct(b);
@@ -37036,18 +37040,18 @@ const _mh=moneyHtml;moneyHtml=function(ip){
   let miss=0;try{miss=bkMissing(ip).list.length}catch(e){}
   const C=(()=>{try{return finControl(ip)}catch(e){return[]}})();
   const i3=raw.indexOf('<h3>Контроль загрузки</h3>'),bot=i3>=0?raw.slice(i3):'';
-  const notes=`<details class="card cfold noprint" style="margin:10px 0"><summary><span class="cft">Пояснения и проверки</span><small>${C.length||miss?'Замечаний: '+(C.length+(miss?1:0))+'. Откройте, чтобы посмотреть.':'Замечаний нет.'}</small></summary><div class="hint" style="font-size:13px;margin:6px 0">Остатки считаются по загруженным банковским выпискам и по кассе. Нужны для контроля: видеть, что по банку всё загружено, и не вносить лишнего вручную. На налог они не влияют.</div>${impNote('bank')}${bot}</details>`;
+  const notes=`<details class="card cfold noprint" style="margin:10px 0"><summary><span class="cft">Пояснения и проверки</span><small>${C.length||miss?'Замечаний: '+(C.length+(miss?1:0))+'. Откройте, чтобы посмотреть.':'Замечаний нет.'}</small></summary><div class="hint" style="font-size:13px;margin:6px 0">Остатки считаются по загруженным банковским выпискам и по кассе. Нужны для контроля: видеть, что по банку всё загружено, и не вносить лишнего вручную. На налог они не влияют.</div>${impNote('bank')}${bot}<div class="row noprint" style="margin:8px 0">${B('fin-add','Создать счёт вручную','data-t="bank"','ghost')}</div></details>`;
   let next;
-  if(!F.acc.length)next={text:'Загрузите банковскую выписку: счёт создастся сам, остаток возьмётся из выписки. Или создайте счёт и кассу вручную.',btn:B('doc-file','Загрузить выписку')+B('fin-add','Создать новый счёт','data-t="bank"','ghost')+B('fin-add','Касса','data-t="cash"','ghost')};
+  if(!F.acc.length)next={text:'Загрузите банковскую выписку: счёт создастся сам, остаток возьмётся из выписки. Кассу открывайте на закладке «Касса».',btn:B('doc-file','Загрузить выписку')};
   else if(miss)next={text:'Часть операций из выписок не внесена в журнал: '+miss+'. Просмотрите и внесите их.',btn:B('bk-miss','Посмотреть и внести')};
   else next={text:'Проверяйте остатки и загружайте новые выписки. Движение по каждому счёту смотрите на закладке 2, по кассам на закладке 3.',btn:`<button type="button" class="sm" data-mnT="stm"><span>Выписки по счетам</span></button>`};
   let body='';
   if(T==='acc'){
     const acc=(a)=>{const x=TT.accs.find(z=>z.a.id===a.id)||{b:0,rt:1},cs=a.type==='cash',ls=finLastStm(ip,a);
-      return `<div class="card" style="margin:8px 0"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><div><b>${e_(a.name)}</b><div class="hint" style="margin:2px 0">${cs?'Касса':'Расчётный счёт'}${a.num?' · '+e_(a.num):''} · ${e_(a.cur||'BYN')}</div></div><div style="text-align:right"><b style="font-size:18px">${fmt(x.b)} ${cu(a)}</b>${a.cur&&a.cur!=='BYN'&&x.rt>0?`<div class="hint" style="margin:0">≈ ${fmt(r2(x.b*x.rt))} руб.</div>`:''}</div></div><div class="hint" style="font-size:12.5px">Начальный остаток ${fmt(+a.open||0)}${a.openDate?' на '+dmy(a.openDate):''}.${!cs?(ls?' Выписка загружена по '+dmy(ls.to)+', остаток по банку на конец: '+fmt(ls.close)+'.':' Выписок нет.'):''}</div><div class="row noprint" style="margin-top:6px"><button class="sm" data-act="fin-open" data-id="${a.id}">Движение по дням</button><button class="sm ghost" data-act="fin-edit" data-id="${a.id}">Начальный остаток и название</button><button class="sm ghost" style="color:#b00020;border-color:#b00020" data-act="fin-accdel" data-id="${a.id}">Удалить</button></div></div>`};
+      return `<div class="card" style="margin:8px 0"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><div><b>${e_(a.name)}</b><div class="hint" style="margin:2px 0">${cs?'Касса':'Расчётный счёт'}${a.num?' · '+e_(a.num):''} · ${e_(a.cur||'BYN')}</div></div><div style="text-align:right"><b style="font-size:18px">${fmt(x.b)} ${cu(a)}</b>${a.cur&&a.cur!=='BYN'&&x.rt>0?`<div class="hint" style="margin:0">≈ ${fmt(r2(x.b*x.rt))} руб.</div>`:''}</div></div><div class="hint" style="font-size:12.5px">Начальный остаток ${fmt(+a.open||0)}${a.openDate?' на '+dmy(a.openDate):''}.${!cs?(ls?' Выписка загружена по '+dmy(ls.to)+', остаток по банку на конец: '+fmt(ls.close)+'.':' Выписок нет.'):''}</div><div class="row noprint" style="margin-top:6px"><button class="sm" data-act="fin-open" data-id="${a.id}">Движение по дням</button><details class="acs"><summary class="sm ghost" style="display:inline-block;cursor:pointer;list-style:none;padding:8px 14px;border:1px solid #c9a227;border-radius:10px">Настройки счёта</summary><div class="row" style="margin-top:6px"><button class="sm ghost" data-act="fin-edit" data-id="${a.id}">Название и начальный остаток</button><button class="sm ghost" style="color:#b00020;border-color:#b00020" data-act="fin-accdel" data-id="${a.id}">Удалить счёт</button></div></details></div></div>`};
     body=`<div class="row noprint" style="align-items:flex-end;gap:8px;margin:8px 0"><div><label style="margin-top:0">Остатки на дату</label><input type="date" id="finD" value="${dt}"></div><button class="sm ghost" data-act="fin-today">Сегодня</button></div><div class="mny"><div class="mt"><small>Всего денег на ${dmy(dt)}</small><b>${fmt(TT.all)} руб.</b><span>на счетах ${fmt(TT.bank)} · в кассе ${fmt(TT.cash)}${TT.fx.length?' · валюта: '+TT.fx.map(x=>fmt(x[1])+' '+x[0]).join(', ')+(TT.noRate?' (не включена: нет курса НБ)':' (пересчитана по курсу НБ)'):''}</span></div></div>`
       +banks.map(acc).join('')+cashes.map(acc).join('')
-      +`<div class="row noprint whact" style="margin:8px 0">${B('fin-add','Создать новый счёт','data-t="bank"')+B('fin-add','Касса','data-t="cash"','ghost')}</div>`+notes;
+      +notes;
   }else if(T==='stm'){
     const a=pick(banks,'mnA');
     body=card('Банковские выписки','Загрузка выписки создаёт счёт и операции, остаток сверяется с банком.',B('doc-file','Загрузить выписку','data-k="bank" data-nox="1"')+(miss?B('bk-miss','Не внесено из выписок: '+miss,'','ghost'):'')+B('doc-file','Отчёт эквайринга','data-k="acq" data-nox="1"','ghost')+B('acq-open','Сопоставить эквайринг','','ghost'));
@@ -40996,7 +41000,7 @@ const KL={inc:'Доход',exp:'Расход по деятельности',inc_
 function find(ip,key){return {ops:(ip.ops||[]).filter(o=>o.bankKey===key),st:(ip.settle||[]).filter(e=>e.bankKey===key)}}
 window.bnRow=function(ip,m){if(!m.key||m.src!=='bank')return '';const f=find(ip,m.key);
   const stt=f.ops.length?'В журнале: '+(KL[f.ops[0].kind]||f.ops[0].kind)+(f.ops.length>1?' (записей '+f.ops.length+')':'')+(f.st.length?'; в расчётах: '+E(f.st[0].party):''):(f.st.length?'Только в расчётах: '+E(f.st[0].party):'Не внесена в журнал');
-  return `<div class="noprint" style="flex:0 0 100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><small style="color:#6a6552;flex:1 1 180px">${stt}</small><button type="button" class="sm ghost" data-bn="edit" data-key="${E(m.key)}">Изменить</button><button type="button" class="sm ghost" data-bn="move" data-key="${E(m.key)}">Перенести</button></div>`};
+  return `<div class="noprint" style="flex:0 0 100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><small style="color:#6a6552;flex:1 1 180px">${stt}</small><button type="button" class="sm ghost" data-bn="edit" data-key="${E(m.key)}">Изменить</button></div>`};
 function movOf(ip,key){const F=finOf(ip);return F.mv.find(m=>m.key===key)}
 function moveForm(ip,key){const m=movOf(ip,key);if(!m)return;const f=find(ip,key),inc=m.dir==='in';
   const opts=[inc?['inc','Доход (идёт в книгу доходов и расходов)']:['exp','Расход по деятельности (идёт в книгу)'],inc?['inc_other','Поступление не доход (возврат, заём, свои деньги)']:['exp_other','Прочий расход (не в книгу: личное, возврат и т.п.)'],['cp',inc?'В расчёты: оплата от покупателя (предоплата, долг)':'В расчёты: оплата поставщику или другому контрагенту'],['tax','Налог, взнос или платёж в бюджет (расчёты с бюджетом)'],['skip','Убрать из журнала и расчётов (в выписке останется)']];
@@ -41013,12 +41017,53 @@ function moveForm(ip,key){const m=movOf(ip,key);if(!m)return;const f=find(ip,key
       else{let left=m.sum;try{left=docAllocate(ip,party,m.sum,m.date,doc,key)}catch(e){}if(left>0)(ip.settle=ip.settle||[]).push({id:uid(),kind:'pay',party,sum:left,date:m.date,doc:doc+(left<m.sum?' (сверх накладных)':' (аванс)'),bankKey:key})}}
     else if(o.to==='tax'){const tp=TAXP_L[o.tp]?o.tp:'oth';(ip.settle=ip.settle||[]).push({id:uid(),kind:inc?'recv':'pay',party:TAXP[tp],sum:m.sum,date:m.date,doc:(inc?'Возврат из бюджета, ':'Уплата: ')+TAXP_L[tp].toLowerCase()+', '+doc,bankKey:key,tp,pur:String(m.text||'').slice(0,200)})}
     save();render(true);toast('Операция перенесена',3000)})}
+const JK=['inc','exp','inc_other','exp_other'];
+window.bnEdit=function(ip,key){const m=movOf(ip,key);if(!m)return;const f=find(ip,key),inc=m.dir==='in',ex=f.ops[0],st=f.st[0];
+  const opts=[inc?['inc','Доход (идёт в книгу доходов и расходов)']:['exp','Расход по деятельности (идёт в книгу)'],inc?['inc_other','Поступление не доход (возврат, заём, свои деньги)']:['exp_other','Прочий расход (не в книгу: личное, возврат и т.п.)'],['cp',inc?'Расчёты: оплата от покупателя (предоплата, долг)':'Расчёты: оплата поставщику или другому контрагенту'],['tax','Налог, взнос или платёж в бюджет'],['skip','Не вносить в журнал и расчёты (в выписке останется)']];
+  const isTaxSt=st&&(st.tp||Object.values(TAXP).includes(st.party));
+  let k0=ex?ex.kind:(st?(isTaxSt?'tax':'cp'):opts[0][0]);if(!opts.some(x=>x[0]===k0))k0=opts[0][0];
+  const party0=(st&&!isTaxSt&&st.party)||(ex&&ex.party)||m.cp||'';
+  const DL=(typeof DOCS!=='undefined'?DOCS.slice():[]);if(!DL.includes('Банковская выписка'))DL.unshift('Банковская выписка');
+  const dt0=(ex&&ex.docType)||'Банковская выписка';if(!DL.includes(dt0))DL.push(dt0);
+  const cat0=(ip.scat&&ip.scat[dtKey(party0)])||'';
+  const root=document.getElementById('modalRoot');if(!root)return;
+  const sel=(n,L,v)=>`<select name="${n}">${L.map(x=>`<option value="${E(x[0])}" ${String(x[0])===String(v)?'selected':''}>${E(x[1])}</option>`).join('')}</select>`;
+  root.innerHTML=`<div class="modal"><form class="sheet" id="bnf" autocomplete="off"><h2>Изменить операцию</h2>
+  <div style="font-weight:700;margin-bottom:2px">${dmy(m.date)} · ${inc?'+':'−'}${fmt(m.sum)} руб.${m.doc?' · п/п '+E(m.doc):''}</div>
+  <div class="hint" style="margin:0 0 8px">${E(String(m.text||m.cp||'').slice(0,220))}</div>
+  <label>Что это за операция</label>${sel('to',opts,k0)}<div class="hint" id="bnH"></div>
+  <datalist id="bnCp">${(typeof LST_CP==='function'?LST_CP():[]).map(x=>`<option value="${E(x)}">`).join('')}</datalist>
+  <div data-s="party"><label>Контрагент</label><input name="party" list="bnCp" value="${E(party0)}" placeholder="Название или фамилия"></div>
+  <div data-s="text"><label>За что (коротко)</label><input name="text" value="${E((ex&&ex.text)||m.text||'')}"></div>
+  <div data-s="ia"><label>Вид деятельности (для справки о доходах)</label><select name="ia"><option value="">Определить автоматически</option>${incCats(ip).map(x=>`<option ${ex&&ex.ia===x?'selected':''}>${E(x)}</option>`).join('')}</select></div>
+  <div data-s="ec"><label>Вид расхода (для анализа по статьям)</label><select name="ec"><option value="">Определить по описанию</option>${EXP_T.map(x=>`<option value="${x[0]}" ${ex&&ex.ec===x[0]?'selected':''}>${E(x[1])}</option>`).join('')}</select></div>
+  <div data-s="doc" class="card" style="margin-top:10px;padding:10px"><b>Документ, подтверждающий операцию</b><div class="two"><div><label>Вид документа</label><select name="docType">${DL.map(c=>`<option ${c===dt0?'selected':''}>${E(c)}</option>`).join('')}</select></div><div><label>Номер</label><input name="docNo" value="${E((ex&&ex.docNo)||m.doc||'')}" placeholder="№ или б/н"></div></div><label>Дата документа</label><input type="date" name="docDate" value="${E((ex&&ex.docDate)||m.date||'')}"></div>
+  <div data-s="cat"><label>Группа расчётов (куда отнести контрагента)</label>${sel('cat',[['','Оставить как сейчас']].concat(ST_CATS.map(c=>[c[0],c[1]])),cat0)}</div>
+  <div data-s="tp"><label>Вид платежа в бюджет</label>${sel('tp',Object.keys(TAXP_L).map(k=>[k,TAXP_L[k]]),(st&&st.tp)||'oth')}</div>
+  <div class="row" style="margin-top:14px"><button class="red" type="submit">Сохранить</button><button class="ghost" type="button" id="bnX">Отмена</button></div></form></div>`;
+  const F=document.getElementById('bnf'),H={inc:'Идёт в книгу доходов и расходов как доход.',exp:'Идёт в книгу доходов и расходов как расход.',inc_other:'В книгу не идёт: возврат, заём, свои деньги.',exp_other:'В книгу не идёт: личные траты, возврат и т.п.',cp:'Идёт в расчёты с контрагентом и ждёт закрывающего документа.',tax:'Идёт в расчёты с бюджетом, в книгу расходов не попадает.',skip:'Операция остаётся только в выписке.'};
+  const show=()=>{const t=F.to.value,j=JK.includes(t),vis={party:j||t==='cp',text:j,ia:t==='inc',ec:t==='exp'||t==='exp_other',doc:j,cat:t==='cp',tp:t==='tax'};
+    F.querySelectorAll('[data-s]').forEach(d=>{d.style.display=vis[d.dataset.s]?'':'none'});document.getElementById('bnH').textContent=H[t]||''};
+  F.to.onchange=show;show();document.getElementById('bnX').onclick=()=>{root.innerHTML=''};
+  F.onsubmit=e=>{e.preventDefault();const to=F.to.value,party=F.party.value.trim().slice(0,80),text=F.text.value.trim().slice(0,200),doc='п/п '+(m.doc||'')+' (выписка)';
+    if(to==='cp'&&!party){toast('Укажите контрагента');return}
+    const inPlace=ex&&JK.includes(ex.kind)&&JK.includes(to);
+    if(!inPlace){const linked=f.ops.some(x=>x.cdRef||x.docRef);if(linked&&!confirm('Операция связана с закрывающим документом. После смены назначения связь с документом пропадёт, оплату придётся привязать заново. Продолжить?'))return}
+    if(inPlace){ex.kind=to;ex.text=text;ex.party=party||ex.party;ex.docType=F.docType.value;ex.docNo=F.docNo.value.trim();ex.docDate=F.docDate.value||m.date;
+      if(to==='inc'&&F.ia.value)ex.ia=F.ia.value;else delete ex.ia;if((to==='exp'||to==='exp_other')&&F.ec.value)ex.ec=F.ec.value;else delete ex.ec}
+    else{ip.ops=(ip.ops||[]).filter(x=>x.bankKey!==key);ip.settle=(ip.settle||[]).filter(x=>x.bankKey!==key);
+      if(JK.includes(to)){const o={id:uid(),kind:to,date:m.date,cur:'BYN',rate:1,scale:1,sumCur:m.sum,sum:m.sum,text:text||String(m.text||'').slice(0,200),party:party||m.cp||'',docType:F.docType.value,docNo:F.docNo.value.trim(),docDate:F.docDate.value||m.date,bankKey:key};if(to==='inc'&&F.ia.value)o.ia=F.ia.value;if(to==='exp'&&F.ec.value)o.ec=F.ec.value;ip.ops.push(o)}
+      else if(to==='cp'){try{cpUpsert(ip,party,'',inc?'buyer':'supplier')}catch(er){}
+        if(inc)(ip.settle=ip.settle||[]).push({id:uid(),kind:'recv',party,sum:m.sum,date:m.date,doc,bankKey:key});
+        else{let left=m.sum;try{left=docAllocate(ip,party,m.sum,m.date,doc,key)}catch(er){}if(left>0)(ip.settle=ip.settle||[]).push({id:uid(),kind:'pay',party,sum:left,date:m.date,doc:doc+(left<m.sum?' (сверх накладных)':' (аванс)'),bankKey:key})}}
+      else if(to==='tax'){const tp=TAXP_L[F.tp.value]?F.tp.value:'oth';(ip.settle=ip.settle||[]).push({id:uid(),kind:inc?'recv':'pay',party:TAXP[tp],sum:m.sum,date:m.date,doc:(inc?'Возврат из бюджета, ':'Уплата: ')+TAXP_L[tp].toLowerCase()+', '+doc,bankKey:key,tp,pur:String(m.text||'').slice(0,200)})}}
+    if(to==='cp'&&F.cat.value){ip.scat=ip.scat||{};ip.scat[dtKey(party)]=F.cat.value}
+    root.innerHTML='';save();render(true);toast('Операция сохранена',3000)}};
 document.addEventListener('click',e=>{const q=e.target.closest&&e.target.closest('[data-act="bk"][data-k="money"]');if(q){ui.mnS='bank';if(ui.mnT==='cash')ui.mnT='acc'}},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bn]');if(!b)return;e.preventDefault();e.stopPropagation();
   const ip=cur(),key=b.dataset.key,f=find(ip,key);
-  if(b.dataset.bn==='edit'){if(f.ops.length)opForm(f.ops[0]);else if(f.st.length&&window.cpEdit)window.cpEdit(f.st[0],()=>{});else moveForm(ip,key)}
-  else moveForm(ip,key)},true);
-try{Object.assign(HELP_ADD,{'Выписка по счёту: изменить и перенести операцию':'<p>«Банк» → «Выписки по счетам»: у каждой строки выписки есть статус и две кнопки. «Изменить» открывает полную форму операции (дата, сумма, описание, контрагент, документы). Если операция из выписки ещё не внесена в журнал, открывается выбор, куда её отнести. «Перенести» меняет назначение операции: доход или расход по деятельности (идёт в книгу), поступление не доход или прочий расход (в книгу не идёт), оплата контрагенту или от контрагента (идёт в расчёты с контрагентами, ждёт закрывающего документа), налог или взнос (расчёты с бюджетом), «убрать» (остаётся только в выписке). Сама выписка и остаток по счёту при этом не меняются. Если операция была привязана к закрывающему документу, связь снимается, и оплату нужно привязать снова.</p>'});HELP_ORDER.forEach(g=>{if(g[1].includes('Банк и касса: единый раздел')&&!g[1].includes('Выписка по счёту: изменить и перенести операцию'))g[1].push('Выписка по счёту: изменить и перенести операцию')})}catch(x){}
+  window.bnEdit(ip,key)},true);
+try{Object.assign(HELP_ADD,{'Выписка по счёту: изменить и перенести операцию':'<p>«Банк» → «Выписки по счетам»: у каждой строки выписки есть статус и две кнопки. Кнопка «Изменить» одна: она открывает одно окно, где сразу выбирается, что это за операция, и появляются нужные поля (контрагент, описание, вид деятельности или расхода, документ, группа расчётов, вид платежа в бюджет). Назначение можно менять так: доход или расход по деятельности (идёт в книгу), поступление не доход или прочий расход (в книгу не идёт), оплата контрагенту или от контрагента (идёт в расчёты с контрагентами, ждёт закрывающего документа), налог или взнос (расчёты с бюджетом), «убрать» (остаётся только в выписке). Сама выписка и остаток по счёту при этом не меняются. Если операция была привязана к закрывающему документу, связь снимается, и оплату нужно привязать снова.</p>'});HELP_ORDER.forEach(g=>{if(g[1].includes('Банк и касса: единый раздел')&&!g[1].includes('Выписка по счёту: изменить и перенести операцию'))g[1].push('Выписка по счёту: изменить и перенести операцию')})}catch(x){}
 })()}catch(e){console.warn('3.985',e)}
 /* 3.984: «Расчёты с контрагентами» закладками по группам */
 (function(){
@@ -41130,6 +41175,57 @@ const _dfp=docFromPaste;docFromPaste=function(){const c=window.__dctx;
  _dfp.apply(this,arguments);const T=PT[c];if(!T)return;const root=$('#modalRoot'),h2=root&&root.querySelector('h2'),hn=root&&root.querySelector('.hint');if(h2)h2.textContent=T[0];if(hn)hn.textContent=T[1]};
 try{HELP_ADD['Составить документ и Вставить таблицу: свой раздел']='<p>Кнопки «Составить документ» и «Вставить таблицу» работают по разделу, где вы находитесь. В банке «Составить документ» показывает документы по банку и расчётам, а «Вставить выписку» принимает строки выписки, скопированные из Excel или Word: приложение само находит столбцы и показывает операции для проверки. В кассе «Составить документ» открывает кассовые ордера и инвентаризацию кассы, вставлять таблицу в кассу не нужно: отчёты СККО и Z-отчёты загружаются файлом. В авансовых отчётах, покупках и реализации открывается список документов именно этого раздела. Если нужного документа нет, внизу окна есть кнопка «Показать все документы».</p>';HELP_ORDER[0][1].push('Составить документ и Вставить таблицу: свой раздел')}catch(e){}
 })()}catch(e){console.warn('3.997',e)}
+/* 3.1000: книги и журналы: строки таблицы сворачиваются по месяцам (нажмите на месяц, чтобы раскрыть) */
+try{(function(){
+const MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const num=t=>{const v=parseFloat(String(t||'').replace(/\s| /g,'').replace(',','.').replace(/[^\d.\-]/g,''));return isFinite(v)?v:0};
+const fm=v=>typeof fmt==='function'?fmt(v):String(v);
+function key(t){return [...t.querySelectorAll('thead th')].slice(0,3).map(x=>x.textContent.trim()).join('|')}
+function proc(t){
+ if(t.dataset.mc||t.closest('#modalRoot,.modal,#prnRoot,.pdoc'))return;
+ const tb=t.tBodies[0];if(!tb)return;const rows=[...tb.rows];
+ const dre=/^\s*(\d{2})\.(\d{2})\.(\d{4})/;
+ const isD=r=>r.cells.length&&dre.test(r.cells[0].textContent);
+ if(rows.filter(isD).length<20||t.querySelector('[rowspan]'))return;
+ t.dataset.mc='1';
+ const hs=[...t.querySelectorAll('thead tr:first-child th')].map(x=>x.textContent.trim());
+ const inC=hs.findIndex(x=>/^Доходы$/.test(x)),exC=hs.findIndex(x=>/^Расходы/.test(x));
+ ui.mOpen=ui.mOpen||{};const K=key(t),ncol=t.rows[0]?[...t.rows[0].cells].reduce((a,c)=>a+(c.colSpan||1),0):10;
+ const gr={},order=[];let cur=null;
+ rows.forEach(r=>{if(isD(r)){const m=dre.exec(r.cells[0].textContent),k=m[3]+'-'+m[2];if(!gr[k]){gr[k]={rows:[],inc:0,exp:0};order.push(k)}gr[k].rows.push(r);cur=k;
+   if(inC>=0)gr[k].inc+=num(r.cells[inC]&&r.cells[inC].textContent);if(exC>=0)gr[k].exp+=num(r.cells[exC]&&r.cells[exC].textContent)}else{cur=null}});
+ const last=order[order.length-1];
+ order.forEach(k=>{
+  const id=K+'#'+k,g=gr[k],open=id in ui.mOpen?ui.mOpen[id]:(k===last);
+  const h=document.createElement('tr');h.className='mrow';h.dataset.mk=id;
+  const [y,m]=k.split('-');
+  h.innerHTML='<td colspan="'+ncol+'" style="cursor:pointer;background:#f6efd2;font-weight:700;padding:9px 10px;border-top:2px solid #d4af37"><span class="mar">'+(open?'▼':'▶')+'</span> '+MN[+m-1]+' '+y+' <span style="font-weight:400;color:#6a6552">· записей: '+g.rows.length+(inC>=0&&g.inc?' · доходы '+fm(g.inc):'')+(exC>=0&&g.exp?' · расходы '+fm(g.exp):'')+'</span></td>';
+  g.rows[0].parentNode.insertBefore(h,g.rows[0]);
+  g.rows.forEach(r=>{r.dataset.mk=id;if(!open)r.classList.add('mhid')})});
+ const bar=document.createElement('div');bar.className='noprint';bar.style.cssText='display:flex;gap:6px;margin:6px 0;flex-wrap:wrap';
+ bar.innerHTML='<button type="button" class="sm ghost" data-mall="1">Развернуть все месяцы</button><button type="button" class="sm ghost" data-mall="0">Свернуть все месяцы</button><small style="align-self:center;color:#6a6552">Нажмите на месяц, чтобы раскрыть или свернуть его записи.</small>';
+ bar.dataset.k=K;const host=t.closest('.scroll')||t;host.parentNode.insertBefore(bar,host)}
+function setM(id,open){ui.mOpen[id]=open;document.querySelectorAll('tr[data-mk="'+CSS.escape(id)+'"]').forEach(r=>{if(r.classList.contains('mrow')){const a=r.querySelector('.mar');if(a)a.textContent=open?'▼':'▶'}else r.classList.toggle('mhid',!open)})}
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('tr.mrow');if(r){const id=r.dataset.mk;setM(id,!(id in ui.mOpen?ui.mOpen[id]:!r.nextElementSibling.classList.contains('mhid')));return}
+ const b=e.target.closest&&e.target.closest('[data-mall]');if(b){const k=b.parentNode.dataset.k;document.querySelectorAll('tr.mrow').forEach(r=>{if(r.dataset.mk.indexOf(k+'#')===0)setM(r.dataset.mk,b.dataset.mall==='1')})}},true);
+let tm=0;const run=()=>{try{document.querySelectorAll('#view table.book').forEach(proc)}catch(e){console.warn('3.1000',e)}};
+new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(run,120)}).observe(document.body,{childList:true,subtree:true});setTimeout(run,600);
+try{const st=document.createElement('style');st.textContent='tr.mhid{display:none}@media print{tr.mhid{display:table-row!important}tr.mrow{display:none!important}}tr.mrow:hover td{background:#fbf0b8!important}.mar{display:inline-block;width:16px;color:#7a5a00}';document.head.appendChild(st)}catch(e){}
+try{HELP_ADD['Книги и журналы: месяцы сворачиваются']='<p>В книгах и журналах, где много записей (книга доходов и расходов и другие), строки сгруппированы по месяцам. Над строками месяца есть полоса с названием месяца, числом записей и суммами доходов и расходов. Нажмите на неё, чтобы раскрыть или свернуть месяц. По умолчанию раскрыт последний месяц, остальные свёрнуты. Кнопки «Развернуть все месяцы» и «Свернуть все месяцы» над таблицей меняют всё сразу. При печати книга выводится целиком, без сворачивания.</p>';HELP_ORDER[0][1].push('Книги и журналы: месяцы сворачиваются')}catch(e){}
+})()}catch(e){console.warn('3.1000',e)}
+/* 3.1002: в «Операциях месяца» на странице счёта у операций из выписки есть кнопка «Изменить» */
+try{const _fd=finDetail;finDetail=function(ip){let h=_fd.apply(this,arguments);try{if(typeof h!=='string'||!window.bnRow)return h;
+ const F=finOf(ip),a=F.acc.find(x=>x.id===ui.fa);if(!a)return h;
+ const ms=[...new Set(finMoves(ip,a).map(m=>m.date.slice(0,7)).concat([todayISO().slice(0,7)]))].sort().reverse(),mo=ui.fm&&ms.includes(ui.fm)?ui.fm:ms[0];
+ const D=finDays(ip,a,mo+'-01',lastDay(mo)),L=D.moves.slice().reverse(),st=h.indexOf('<summary><b>Операции месяца');if(st<0)return h;
+ let pos=st,out=h.slice(0,st),rest=h.slice(st);
+ L.forEach(m=>{const i=rest.indexOf('<div class="s">');if(i<0)return;out+=rest.slice(0,i)+'<div class="s">';rest=rest.slice(i+15);
+  if(m.key&&m.src==='bank')out+='<button type="button" class="sm ghost" data-bn="edit" data-key="'+esc(m.key)+'" style="margin-right:8px">Изменить</button>'});
+ return out+rest}catch(e){console.warn(e)}return h}}catch(e){console.warn('3.1002b',e)}
+/* 3.1002: счета без названия банка («Счёт», «Счёт 1») получают название по номеру IBAN */
+try{(function(){let last=0;const _r=render;render=function(){try{const n=Date.now();if(n-last>2500){last=n;const ip=cur(),F=ip&&finOf(ip);let ch=0;
+ if(F)F.acc.filter(a=>a.type==='bank'&&(!a.name||/^(расч[её]тный\s+)?сч[её]т(\s+\d+)?$/i.test(String(a.name).trim()))).forEach(a=>{const nm=bnAutoName(ip,a.num,a.bank);if(nm){a.name=nm;if(!a.bank){try{const b=bankByIban(a.num);a.bank=bnShort(b?b.bank:'')}catch(e){}}ch++}});
+ if(ch)save()}}catch(e){}return _r.apply(this,arguments)}})()}catch(e){console.warn('3.1002',e)}
 /* 3.885: боковой список «Виды документов» (с количеством и развёрнутый) виден на всех закладках разделов */
 try{(function(){
 const _dhZ=docHub;docHub=function(ip){const h=_dhZ.apply(this,arguments);
