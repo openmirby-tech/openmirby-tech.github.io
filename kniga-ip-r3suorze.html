@@ -7612,7 +7612,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261205-4895';
+const APP_BUILD='20261205-4902';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -13752,7 +13752,8 @@ function bkClass(o,ip){
     else{m=P.match(/СУММА\s+ОПЕРАЦ\s*ИЙ:\s*(\d+[.,]\d+).*?КОМИССИЯ:\s*(\d+[.,]\d+)/);if(m){g=num(m[1]);cm=num(m[2]);if(Math.abs(g-cm-amt)>0.02){g=null;cm=null}}else{m=P.match(/ВОЗМЕЩЕНИЕ СУММЫ ТРАНЗАКЦИЙ.*?\(КОМИС\.\s*(\d+[.,]?\d*)/);if(m){cm=num(m[1]);g=r2(amt+cm)}}}
     if(g!=null&&cm>0){res.kind='inc';res.tr=true;res.nc=true;res.split={gross:g,comm:cm};res.note='Эквайринг: оплаты покупателей на '+fmt(g)+', комиссия банка '+fmt(cm)+' внесётся отдельным расходом. Это предоплата по договорам: в доход она попадёт по акту, до акта стоит в графе 7.'}
     else if(/ПРИНЯТЫХ ПОСРЕДСТВОМ|РАСЧ[ЕЁ]Т С ОТС|ВОЗМЕЩЕНИЕ СУММЫ ТРАНЗАКЦИЙ/.test(P)){res.kind='inc';res.tr=true;res.nc=true;res.note='Поступление по эквайрингу: комиссию в тексте найти не удалось. Это предоплата: в доход попадёт по акту, до акта стоит в графе 7.'}
-    else if(/КРЕДИТН|ПО КРЕДИТ/.test(P)){res.kind='inc_other';res.note='Кредит: это не доход.'}
+    else if(/ВОЗВРАТ\s+(ДЕНЕЖНЫХ\s+СРЕДСТВ|ОПЛАТЫ|АВАНСА|ПРЕДОПЛАТЫ|ПЛАТ[ЕЁ]ЖА|ИЗЛИШНЕ)/.test(P)&&!/ТОВАР|ПОКУПАТЕЛ/.test(P)){res.kind='skip';res.note='Возврат денежных средств от контрагента: не доход. В книгу доходов и расходов не вносится, идёт в расчёты с этим контрагентом и уменьшает вашу предоплату. Если возвращённая сумма раньше была принята в расходы, уменьшите расходы вручную.'}
+    else if(/КРЕДИТН|ПО КРЕДИТ|КРЕДИТ|ЗАЙМ|ЗАЕМ|ЗАЁМ|ТРАНШ|ОВЕРДРАФТ/.test(P)&&!/ПОГАШЕН|ВОЗВРАТ|ПРОЦЕНТ|ОПЛАТА ТОВАР|ПО ДОГОВОРУ ПОСТАВК/.test(P)){res.kind='skip';res.note='Получение кредита или займа: это не доход. В книгу доходов и расходов не вносится, идёт в расчёты с банком.'}
     else if(ip&&ip.name&&(o.cp||'').toUpperCase().includes(String(ip.name).toUpperCase().split(/[\s:,.]+/).filter(w=>w.length>4&&!/^(ИНДИВИДУАЛЬНЫЙ|ПРЕДПРИНИМАТЕЛЬ|ДЕМО)$/.test(w))[0]||'~~~')){res.kind='inc_other';res.note='Похоже на перевод между своими счетами: не доход.'}
     else{res.kind='inc';res.nc=true;res.note='Оплата без отгрузки не считается доходом: до акта или накладной она стоит в графе 7. Укажите закрывающий документ в операции, когда он будет.'}
   }else{
@@ -13795,7 +13796,7 @@ function bkFromAoa(aoa,forced){
     BNK.rows=ops.map((o,i)=>{const c=bkClass(o,ip),amt=o.k>0?o.k:o.d,key=[info.acc,o.doc,o.dt,amt].join('|'),dup=have.has(key)||(/~\d+$/.test(o.doc||'')&&have.has([info.acc,o.doc.replace(/~\d+$/,''),o.dt,amt].join('|')));
       const isAcq=!!c.tr&&(sbActive(ip)||gbActive(ip)),acq=isAcq?((S.acqRules||{})[bkPattern(o)]||'inc'):'';const maybe=(!dup&&c.kind!=='skip')?finMatchManual(ip,o.k>0,amt,bkDate(o.dt)):null;
       const aq=!!(c.tr||c.split),tx=(!haveSt.has(key)&&!aq)?bkTaxParty(ip,o):null,bt=(!tx&&!haveSt.has(key)&&!aq&&String(o.cp||'').trim().length>=3)?bkBankTp(o):'';
-      return {maybe,dupSt:haveSt.has(key),stp:haveSt.has(key)?'':(aq?ACQ_PARTY:tx?TAXP[tx.tp]:(bt?(bkCpExisting(ip,o)||'__cp'):bkCpAuto(ip,o,c.kind,isAcq,!!c.split))),taxTp:tx?tx.tp:'',bankTp:bt,acqRow:aq,stpAuto:true,i,o,key,amt,cr:o.k>0,kind:c.kind,note:(aq?'Расчёты по эквайрингу: деньги от покупателей приходят в день оплаты, долга покупателей нет. Условный контрагент «Эквайринг» нужен, чтобы в расчётах был виден оборот и комиссия банка; фамилии плательщиков подтягиваются из отчёта платёжной системы. ':'')+(bt?'Расчёты с банком: '+BANKTP_L[bt].toLowerCase()+' пойдёт в расчёты с контрагентом (банком). В книгу доходов и расходов это не влияет, кроме расходов по вашему выбору. ':'')+(tx?'Расчёты с «'+TAXP[tx.tp]+'»: платёж пойдёт в расчёты и уменьшит задолженность перед бюджетом или фондом. ':'')+(maybe?('Возможный дубль: уже есть ручная запись «'+maybe.txt+'». Если оставить строку выключенной, ручная запись будет связана с этой строкой выписки и операция не удвоится. Включите, если это разные операции. '+c.note):c.note),split:c.split,ask:c.ask,nc:c.nc,tr:acq==='sb',gb:acq==='gb',isAcq,acq,dup,on:!dup&&!maybe&&c.kind!=='skip'&&!c.ask}});
+      return {maybe,dupSt:haveSt.has(key),stp:haveSt.has(key)?'':(aq?ACQ_PARTY:tx?TAXP[tx.tp]:(bt?(bkCpExisting(ip,o)||'__cp'):bkCpAuto(ip,o,c.kind,isAcq,!!c.split))),taxTp:tx?tx.tp:'',bankTp:bt,acqRow:aq,stpAuto:true,i,o,key,amt,cr:o.k>0,kind:c.kind,note:(aq?'Расчёты по эквайрингу: деньги от покупателей приходят в день оплаты, долга покупателей нет. Условный контрагент «Эквайринг» нужен, чтобы в расчётах был виден оборот и комиссия банка; фамилии плательщиков подтягиваются из отчёта платёжной системы. ':'')+(bt==='ret'?'':bt?'Расчёты с банком: '+BANKTP_L[bt].toLowerCase()+' пойдёт в расчёты с контрагентом (банком). В книгу доходов и расходов это не влияет, кроме расходов по вашему выбору. ':'')+(tx?'Расчёты с «'+TAXP[tx.tp]+'»: платёж пойдёт в расчёты и уменьшит задолженность перед бюджетом или фондом. ':'')+(maybe?('Возможный дубль: уже есть ручная запись «'+maybe.txt+'». Если оставить строку выключенной, ручная запись будет связана с этой строкой выписки и операция не удвоится. Включите, если это разные операции. '+c.note):c.note),split:c.split,ask:c.ask,nc:c.nc,tr:acq==='sb',gb:acq==='gb',isAcq,acq,dup,on:!dup&&!maybe&&c.kind!=='skip'&&!c.ask}});
     {let po=[];try{po=payOps(ip)}catch(e){}
      BNK.rows.forEach(x=>{if(x.taxTp&&!x.cr&&!x.dup&&/^(fz|pn|bg)$/.test(x.taxTp)&&po.some(q=>q.date===bkDate(x.o.dt)&&Math.abs((+q.sum||0)-x.amt)<0.01)){x.kind='skip';x.on=false;x.note+=' Расход уже учтён в расчёте зарплаты (дата уплаты совпадает), поэтому в журнал не вносится; в расчёты платёж попадёт.'}})}
     if(expOff(ip))BNK.rows.forEach(x=>{if(!x.cr&&!x.dup&&(x.kind==='exp'||x.kind==='exp_other')){x.on=false;x.expSkip=1;x.note=(x.note?x.note+' ':'')+'Расход не вносится: у вас норматив расходов, а управленческий учёт выключен.'}});
@@ -13868,7 +13869,7 @@ function bkGo(){
       ns++;return}
     if(x.bankTp&&x.stp&&x.stp!==TAXP[x.taxTp]){try{cpUpsert(ip,party,bkUnpOf(x.o),'supplier')}catch(e){}
       const L=BANKTP_L[x.bankTp],dd=L+', '+doc;ip.settle=ip.settle||[];
-      if(x.bankTp==='cr')ip.settle.push({id:uid(),kind:'recv',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});
+      if(x.bankTp==='cr'||x.bankTp==='ret')ip.settle.push({id:uid(),kind:'recv',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});
       else if(x.bankTp==='pr')ip.settle.push({id:uid(),kind:'pay',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});
       else{ip.settle.push({id:uid(),kind:'acc',party,sum:x.amt,date:crAccr(ip,party,d,x.bankTp),doc:'Начислено: '+L.toLowerCase()+', '+doc});ip.settle.push({id:uid(),kind:'pay',party,sum:x.amt,date:d,doc:dd,bankKey:x.key})}
       ns++;return}
@@ -17432,7 +17433,9 @@ function prnCpFull(ip,txt,req){
   txt=String(txt||'').trim();if(!txt)return '____________';
   let c=null;try{c=cpMatch(ip,txt)}catch(e){}const P=[];
   if(c){P.push(c.name);if(c.unp)P.push('УНП '+c.unp);if(c.addr)P.push('адрес: '+c.addr);const b=cpReq(c);if(b)P.push(b);if(c.phone)P.push('тел. '+c.phone);if(c.email)P.push('e-mail: '+c.email)}else P.push(txt);
-  const j=P.join(', ');if(req&&j.indexOf(String(req).trim())<0)P.push('банковские реквизиты: '+String(req).trim());
+  const j=P.join(', ');
+  if(req&&/^\s*Отказал[а-я]*\s+от\s+предоставления/i.test(String(req)))return P.map(esc).join(', ')+'.</p><p><b>Банковские реквизиты:</b> <b>'+esc(String(req).trim().replace(/\.+$/,''))+'</b>';
+  if(req&&j.indexOf(String(req).trim())<0)P.push('банковские реквизиты: '+String(req).trim());
   return P.map(esc).join(', ')}
 function prnAct(ip,rec){
   const sp=PRN.act_serv,v=rec.v,me=prnOrg(ip),isExec=/^исполнитель/.test(v.role),cp=esc(v.cp)||'____________';
@@ -20115,11 +20118,12 @@ function actRunLegacy(ids,mode,party){
   if(isFl)toast('Физлицо: впишите в поле «Контрагент» ФИО заказчика. Акт составляется на одного человека.',6000);
   prnForm('act_serv',rec,r=>fin(r,isFl?'Акт на физлицо':'Акт'))}
 
-const BANKTP_L={int:'Проценты по кредиту',pr:'Погашение основного долга по кредиту',cr:'Получение кредита',fee:'Услуги банка'};
+const BANKTP_L={int:'Проценты по кредиту',pr:'Погашение основного долга по кредиту',cr:'Получение кредита',ret:'Возврат денежных средств',fee:'Услуги банка'};
 /* операции с банком: кредит, проценты, основной долг, комиссии: банк тоже контрагент */
 function bkBankTp(o){
   const P=String(o.pur||'').toUpperCase(),cr=o.k>0;
-  if(cr)return /КРЕДИТН|ПО КРЕДИТ|ВЫДАЧА КРЕДИТА|ПРЕДОСТАВЛЕН\S*\s+КРЕДИТ/.test(P)&&!/ПОГАШЕНИЕ/.test(P)?'cr':'';
+  if(cr)if(/ВОЗВРАТ\s+(ДЕНЕЖНЫХ\s+СРЕДСТВ|ОПЛАТЫ|АВАНСА|ПРЕДОПЛАТЫ|ПЛАТ[ЕЁ]ЖА|ИЗЛИШНЕ)/.test(P)&&!/ТОВАР|ПОКУПАТЕЛ/.test(P))return 'ret';
+  return /КРЕДИТН|ПО КРЕДИТ|КРЕДИТ|ЗАЙМ|ЗАЕМ|ЗАЁМ|ТРАНШ|ОВЕРДРАФТ/.test(P)&&!/ПОГАШЕН|ВОЗВРАТ|ПРОЦЕНТ|ОПЛАТА ТОВАР|ПО ДОГОВОРУ ПОСТАВК/.test(P)?'cr':'';
   if(/ПРОЦЕНТ/.test(P))return 'int';
   if(/ОСНОВНОГО ДОЛГА|ПОГАШЕНИЕ КРЕДИТА|ПОГАШЕНИЕ ЗАДОЛЖЕННОСТИ ПО КРЕДИТ|ПОГАШЕНИЕ ОД/.test(P))return 'pr';
   if(/АБОНЕНТСКАЯ ПЛАТА|КОМИССИ|ОБСЛУЖИВАН/.test(P)&&/БАНК/.test(String(o.cp||'').toUpperCase()))return 'fee';
@@ -20665,8 +20669,12 @@ function stTaxForm(mode,party){
   const T={acc:'Начислено налога или взноса',pay:'Уплачено налога или взноса',open:'Остаток по налогу или взносу на начало года'}[mode]||'Налог или взнос';
   const F=[{n:'party',l:'Налог или взнос',opts:TL,v:def}];
   if(mode==='open')F.push({n:'dir',l:'Что было на начало',opts:[['we','Долг: не уплачено, к уплате'],['they','Переплата']]});
-  F.push({n:'sum',l:'Сумма, руб.',d:1},{n:'date',l:mode==='open'?'Дата остатка':'Дата',t:'date',v:mode==='open'?(ip.year)+'-01-01':new Date().toISOString().slice(0,10)},{n:'doc',l:mode==='acc'?'За какой период, основание (например: за 1 квартал, расчёт)':mode==='open'?'Основание (акт сверки, декларация)':'Документ, номер и дата'});
+  const PER=[['q1','1 квартал','03-31'],['q2','2 квартал','06-30'],['q3','3 квартал','09-30'],['q4','4 квартал','12-31'],['m01','январь','01-31'],['m02','февраль','02-28'],['m03','март','03-31'],['m04','апрель','04-30'],['m05','май','05-31'],['m06','июнь','06-30'],['m07','июль','07-31'],['m08','август','08-31'],['m09','сентябрь','09-30'],['m10','октябрь','10-31'],['m11','ноябрь','11-30'],['m12','декабрь','12-31'],['y','год','12-31']];
+  const yy=+ip.year||new Date().getFullYear(),leap=(yy%4===0&&yy%100!==0)||yy%400===0;
+  if(mode==='acc'){F.push({n:'sum',l:'Начислено, руб.',d:1},{n:'per',l:'За какой период (дата начисления встанет сама: последний день периода)',opts:PER.map(x=>[x[0],(x[0][0]==='y'?'За '+yy+' год':'За '+x[1]+' '+yy)])},{n:'doc',l:'Основание (необязательно: расчёт, декларация)'})}
+  else F.push({n:'sum',l:'Сумма, руб.',d:1},{n:'date',l:mode==='open'?'Дата остатка':'Дата',t:'date',v:mode==='open'?(ip.year)+'-01-01':new Date().toISOString().slice(0,10)},{n:'doc',l:mode==='open'?'Основание (акт сверки, декларация)':'Документ, номер и дата'});
   miniForm(T,F,o=>{
+    if(mode==='acc'){const pr=PER.find(x=>x[0]===o.per)||PER[0];let md=pr[2];if(md==='02-28'&&leap)md='02-29';o.date=yy+'-'+md;o.doc=('Начислено '+(pr[0]==='y'?'за '+yy+' год':'за '+pr[1]+' '+yy)+(o.doc?', '+o.doc:''))}
     const s=num(o.sum);if(!o.party||!(s>0)||!o.date){toast('Укажите налог, сумму и дату');return false}
     const e=mode==='open'?{id:uid(),kind:'open',party:o.party,dir:o.dir||'we',sum:r2(s),date:o.date,note:o.doc}:{id:uid(),kind:mode==='pay'?'pay':'acc',party:o.party,sum:r2(s),date:o.date,doc:o.doc};
     const tk=Object.keys(TAXP).find(k=>TAXP[k]===o.party);if(tk&&mode==='pay')e.tp=tk;
@@ -27842,7 +27850,7 @@ function foldPage(){try{
       e.dataset.c13f='1';g.dataset.c13f='1';const d=document.createElement('details');d.className='card cfold noprint';d.style.padding='10px 14px';
       const n=g.querySelectorAll('[data-act]').length;
       d.innerHTML='<summary><span class="cft"></span><small></small></summary>';d.querySelector('.cft').textContent=txt(e);d.querySelector('small').textContent=n?(n+' '+(n%10===1&&n%100!==11?'раздел':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'раздела':'разделов'))):'';
-      e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='8px';c.appendChild(g);d.appendChild(c);e.remove()}
+      e.parentNode.insertBefore(d,e);const c=document.createElement('div');c.style.marginTop='8px';c.appendChild(g);d.appendChild(c);if(/^Главные книги/.test(d.querySelector('.cft').textContent))d.open=true;e.remove()}
   })}catch(x){}}
 
 /* телефон: быстрые кнопки раздела лентой над страницей */
@@ -40767,7 +40775,7 @@ function cpMenu(key){
   g+=B('akt','Акт сверки и все оплаты','Движение за период, оплаты, документы, печать акта сверки');
   if(!tax)g+=B('card','Карточка контрагента','УНП, реквизиты, договоры');
   const ents=(ip.settle||[]).filter(e=>dtKey(e.party)===key).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  const EH=ents.length?`<h4>Внесённые записи (${ents.length})</h4><div class="hint" style="margin:0 0 4px">Здесь можно исправить или удалить запись, например неверный начальный остаток.</div>`+ents.map(e=>`<div class="op" style="align-items:center"><div class="l"><div class="t" style="font-size:14px">${e.kind==='open'?'Остаток на начало ('+(e.dir==='we'?'долг':'переплата')+')':esc((ST_K[e.kind]||[e.kind])[0])}</div><small>${dmy(e.date)} · ${fmt(e.sum)} руб.${e.doc||e.note?' · '+esc(e.doc||e.note):''}${e.bankKey?' · из выписки':''}</small></div><div class="s" style="white-space:normal"><button class="sm ghost" style="min-height:34px;padding:5px 12px" data-cpe="edit" data-id="${e.id}">Изменить</button> <button class="sm ghost" style="min-height:34px;padding:5px 12px" data-cpe="del" data-id="${e.id}">Удалить</button></div></div>`).join(''):'';
+  const EH=ents.length?`<h4>Внесённые записи (${ents.length})</h4><div class="hint" style="margin:0 0 4px">Нажмите «Изменить»: в открывшемся окне запись можно исправить или удалить.</div>`+ents.map(e=>`<div class="op" style="align-items:center"><div class="l"><div class="t" style="font-size:14px">${e.kind==='open'?'Остаток на начало ('+(e.dir==='we'?'долг':'переплата')+')':esc((ST_K[e.kind]||[e.kind])[0])}</div><small>${dmy(e.date)} · ${fmt(e.sum)} руб.${e.doc||e.note?' · '+esc(e.doc||e.note):''}${e.bankKey?' · из выписки':''}</small></div><div class="s" style="white-space:normal"><button class="sm ghost" style="min-height:34px;padding:5px 12px" data-cpe="edit" data-id="${e.id}">Изменить</button></div></div>`).join(''):'';
   const r=root();
   r.innerHTML=`<div class="modal cpm958"><div class="sheet" style="max-width:600px"><div class="row noprint" style="justify-content:flex-end"><button type="button" class="sheetx" data-cpa="x">Закрыть ×</button></div><h2>${esc(m.party)}</h2>
    <div class="hint">${esc((ST_CATS.find(x=>x[0]===cat)||[])[1]||'')} · период ${dmy(from)} – ${dmy(to)}</div>
@@ -40805,7 +40813,7 @@ function cpEdit(en,done){
   F.push({n:'sum',l:'Сумма, руб.',d:1,v:String(en.sum).replace('.',',')},{n:'date',l:'Дата',t:'date',v:en.date},{n:'doc',l:en.kind==='open'?'Основание':'Документ, комментарий',v:en.doc||en.note||''});
   F.push({n:'party',l:'Контрагент (исправьте название, если запись попала не к тому)',v:en.party,list:(typeof LST_CP==='function'?LST_CP():[]).concat(Object.values(TAXP))});
   F.push({n:'cat',l:'Группа расчётов (куда отнести контрагента)',opts:[['','Оставить как сейчас']].concat(ST_CATS.map(c=>[c[0],c[1]])),v:''});
-  if(en.kind!=='open')F.push({n:'tax',l:'Если это платёж в бюджет: вид начисления или платежа',opts:[['','Не налог, оставить контрагента']].concat(Object.entries(TAXP).map(([k,v])=>[k,v])),v:Object.keys(TAXP).find(k=>TAXP[k]===en.party)||''});
+  if(en.kind!=='open')F.push({n:'tax',l:'Вид налога или взноса (за ИП, за работников и т.д.): контрагент подставится сам',opts:[['','Не налог, оставить контрагента']].concat(Object.entries(TAXP).map(([k,v])=>[k,v])),v:Object.keys(TAXP).find(k=>TAXP[k]===en.party)||''});
   F.push({n:'act',l:'Что сделать',opts:[['save','Сохранить изменения'],['del','Удалить эту запись из расчётов (операция в книге останется)']],v:'save'});
   miniForm(en.kind==='open'?'Изменить начальный остаток: '+en.party:'Изменить запись: '+en.party,F,o=>{if(o.act==='del'){const ip=cur();ip.settle=(ip.settle||[]).filter(x=>x!==en&&x.id!==en.id);save();toast('Запись удалена из расчётов',3000);if(done)done();try{render(true)}catch(e){}return}const s=num(o.sum);if(!(s>0)||!o.date){toast('Укажите сумму и дату');return false}
     en.sum=r2(s);en.date=o.date;if(en.kind==='open'){en.dir=o.dir||en.dir;en.note=o.doc}else en.doc=o.doc;
@@ -41332,6 +41340,77 @@ try{const _ej=eduJournal;eduJournal=function(ip,C,tab){const r=_ej.apply(this,ar
  }catch(e){console.warn('3.1010c',e)}return r}}catch(e){console.warn('3.1010c',e)}
 try{HELP_ADD['Расчёты: список контрагентов группы и акт сверки']='<p>«Расчёты»: откройте закладку группы (покупатели, поставщики, налоги и взносы, банки и др.). Внутри список контрагентов с суммой и состоянием: нажмите на строку, откроется карточка контрагента с актом сверки, который можно распечатать или выгрузить. Акт сверки с любым контрагентом также открывается кнопкой «Акт сверки с контрагентом» на закладке «Обзор». Предоплата без закрывающего документа: список оплат с кнопкой «Документ» у контрагента, для эквайринга и ЕРИП одна строка «Все зачисления» с групповым актом. Банковские комиссии автоматически попадают к поставщикам услуг.</p>'}catch(e){}
 })()}catch(e){console.warn('3.1010',e)}
+
+/* 3.1011: кредит, попавший в прочие доходы, переносится в расчёты с банком */
+try{(function(){
+const RETRX=/ВОЗВРАТ\s+(ДЕНЕЖНЫХ\s+СРЕДСТВ|ОПЛАТЫ|АВАНСА|ПРЕДОПЛАТЫ|ПЛАТ[ЕЁ]ЖА|ИЗЛИШНЕ)/,LOANRX=/КРЕДИТН|ПО КРЕДИТ|КРЕДИТ|ЗАЙМ|ЗАЕМ|ЗАЁМ|ТРАНШ|ОВЕРДРАФТ/,NOTRX=/ПОГАШЕН|ВОЗВРАТ|ПРОЦЕНТ|ОПЛАТА ТОВАР|ПО ДОГОВОРУ ПОСТАВК/;
+window.loanCand=function(ip){const F=finOf(ip);return (ip.ops||[]).filter(o=>(o.kind==='inc_other'||(o.kind==='inc'&&o.nc&&!o.cd))&&o.bankKey&&(()=>{const m=F.mv.find(x=>x.key===o.bankKey);const t=String((m&&m.text)||'')+' '+String(o.text||'');const P=t.toUpperCase();o._rt=RETRX.test(P)&&!/ТОВАР|ПОКУПАТЕЛ/.test(P);return o._rt||(LOANRX.test(P)&&!NOTRX.test(P))})())};
+window.loanFix=function(){const ip=cur(),L=loanCand(ip);if(!L.length){toast('Таких операций нет');return}
+ const ids=new Set(L.map(o=>o.id));ip.settle=ip.settle||[];
+ L.forEach(o=>{const m=o.bankKey&&finOf(ip).mv.find(x=>x.key===o.bankKey);const party=String((m&&m.cp)||o.party||'Банк').slice(0,80);
+  try{cpUpsert(ip,party,'','supplier')}catch(e){}
+  if(!o._rt)try{ip.scat=ip.scat||{};ip.scat[dtKey(party)]='bank'}catch(e){}
+  ip.settle.push({id:uid(),kind:'recv',party,sum:+o.sum||0,date:o.date,doc:(o._rt?'Возврат денежных средств, ':'Получение кредита, ')+(o.docNo?('п/п '+o.docNo+' (выписка)'):'выписка'),bankKey:o.bankKey});});
+ ip.ops=(ip.ops||[]).filter(o=>!ids.has(o.id));save();render(true);toast('Перенесено в расчёты: '+L.length+'. В книге доходов и расходов этих записей больше нет.',6000)};
+const _sp=window.settlePage;
+if(typeof _sp==='function')window.settlePage=function(){let r=_sp.apply(this,arguments);try{const ip=cur(),L=loanCand(ip);if(L.length&&typeof r==='string'){const sum=L.reduce((a,o)=>a+(+o.sum||0),0);r='<div class="warn amber" style="margin-bottom:8px">В книге доходов и расходов есть поступления, похожие на кредит, заём или возврат денег контрагентом: '+L.length+' на '+fmt(sum)+' руб. Это не доход, их место в расчётах. <button class="sm" onclick="loanFix()">Перенести в расчёты</button></div>'+r}}catch(e){console.warn('3.1011',e)}return r};
+})()}catch(e){console.warn('3.1011',e)}
+
+/* 3.1011: «Главные книги» на странице «Книги» всегда раскрыта */
+try{(function(){const _r=window.render;if(typeof _r!=='function')return;
+const openMain=()=>{try{if(ui.bk!=='hub')return;document.querySelectorAll('#view details.cfold').forEach(d=>{const t=d.querySelector('.cft');if(t&&/^Главные книги/.test(t.textContent)&&!d.open&&!d.dataset.mainOpened){d.open=true;d.dataset.mainOpened='1'}})}catch(e){}};
+window.render=function(){const r=_r.apply(this,arguments);openMain();setTimeout(openMain,60);setTimeout(openMain,400);return r};
+})()}catch(e){console.warn('3.1011r',e)}
+
+/* 3.1014: ручной перенос операции из книги в расчёты (кредит, возврат, основной долг, лизинг с делением суммы) */
+try{(function(){
+const isInc=o=>o.kind==='inc'||o.kind==='inc_other';
+window.opToSettle=function(bid){
+ const ip=cur(),o=(ip.ops||[]).find(x=>x.id===bid);if(!o)return;const inc=isInc(o);
+ const opts=inc?[['cr','Получен кредит или заём: это не доход'],['ret','Возврат денег от контрагента: это не доход'],['oth','Другое поступление не по книге: в расчёты с контрагентом']]
+  :[['pr','Погашение основного долга по кредиту: это не расход'],['lz','Лизинговый платёж: разделить на основной долг и лизинговую ставку'],['ret','Возврат денег контрагенту или покупателю: это не расход'],['oth','Другая выплата не по книге: в расчёты с контрагентом']];
+ const F=[{n:'t',l:'Что это за операция',opts,v:opts[0][0]},{n:'party',l:'Контрагент (банк, лизингодатель, поставщик)',v:o.party||'',list:(typeof LST_CP==='function'?LST_CP():[])},
+  {n:'pri',l:'Только для лизинга: сколько из суммы '+fmt(o.sum)+' руб. составляет основной долг (остальное, лизинговая ставка, останется расходом в книге)',d:1}];
+ miniForm('Перенести из книги в расчёты',F,f=>{return opMoveDo(o,f.t,f.party,f.pri)})};
+window.opMoveDo=function(o,t,partyRaw,priRaw){
+  const ip=cur(),inc=isInc(o),party=String(partyRaw||'').trim();if(!party){toast('Укажите контрагента');return false}
+  const L={cr:'Получение кредита, займа',pr:'Погашение основного долга по кредиту',ret:'Возврат денежных средств',lz:'Лизинговый платёж, основной долг',oth:inc?'Поступление не по книге':'Выплата не по книге'}[t];
+  const base={id:uid(),party,date:o.date,doc:L+(o.docNo?', п/п '+o.docNo+' (выписка)':'')+(o.text?': '+String(o.text).slice(0,80):'')};
+  try{cpUpsert(ip,party,'',inc?'buyer':'supplier')}catch(e){}
+  ip.settle=ip.settle||[];ip.scat=ip.scat||{};
+  if(t==='lz'){const pri=num(priRaw),all=+o.sum||0;if(!(pri>0)||pri>=all){toast('Основной долг должен быть больше нуля и меньше суммы платежа');return false}
+   ip.settle.push(Object.assign(base,{kind:'pay',sum:r2(pri)}));ip.scat[dtKey(party)]='oth';
+   o.sum=r2(all-pri);o.text=String(o.text||'')+' (лизинговая ставка; основной долг '+fmt(r2(pri))+' руб. вынесен в расчёты)';
+   save();render(true);toast('Основной долг '+fmt(r2(pri))+' руб. перенесён в расчёты, в книге осталась ставка '+fmt(o.sum)+' руб.',6000);return}
+  ip.settle.push(Object.assign(base,{kind:inc?'recv':'pay',sum:+o.sum||0,bankKey:o.bankKey}));
+  if(t==='cr'||t==='pr')ip.scat[dtKey(party)]='bank';
+  ip.ops=ip.ops.filter(x=>x.id!==o.id);save();render(true);toast('Операция перенесена в расчёты с контрагентом «'+party+'», из книги убрана',6000)};
+try{HELP_ADD['Не доход и не расход: перенос операции в расчёты']='<p>Если операция попала в книгу доходов и расходов, но по сути это кредит, возврат денег, погашение основного долга или лизинговый платёж, нажмите у неё «Корректировка», затем «Изменить данные в книге». В разделе «Дополнительно» выберите в поле «Это не доход и не расход? Перенести в расчёты», что это за операция. Для лизингового платежа укажите часть, которая является основным долгом: она уйдёт в расчёты с лизингодателем, а лизинговая ставка останется расходом в книге.</p>'}catch(e){}
+})()}catch(e){console.warn('3.1014',e)}
+
+/* 3.1015: перенос в расчёты прямо в окне «Изменить операцию»; «Исправить или удалить документ» без документа открывает выбор */
+try{(function(){
+const isInc=o=>o.kind==='inc'||o.kind==='inc_other';
+const _of2=window.opForm;
+if(typeof _of2==='function')window.opForm=function(o){const r=_of2.apply(this,arguments);try{
+ if(!o||!o.id)return r;const f=document.getElementById('opf'),det=f&&f.querySelector('details.advop');if(!f||!det)return r;
+ const w=document.createElement('div');w.innerHTML='<label>Это не доход и не расход? Перенести в расчёты</label><select name="mv"><option value="">Нет, оставить в книге</option><option value="cr">Получен кредит или заём</option><option value="pr">Погашение основного долга по кредиту</option><option value="ret">Возврат денег (от контрагента или контрагенту)</option><option value="lz">Лизинговый платёж: вынести основной долг</option><option value="oth">Другое: не по книге</option></select><div id="mvp" style="display:none"><label>Основной долг по лизингу, руб. (остальное, ставка, останется расходом)</label><input name="mvPri" inputmode="decimal" placeholder="Например: 700,00"></div>';
+ det.insertBefore(w,det.querySelector('label'));det.open=true;
+ const sel=w.querySelector('select');sel.addEventListener('change',()=>{w.querySelector('#mvp').style.display=sel.value==='lz'?'':'none'});
+ f.addEventListener('submit',e=>{const t=sel.value;if(!t)return;e.preventDefault();e.stopImmediatePropagation();
+  const op=(cur().ops||[]).find(x=>x.id===o.id);if(!op)return;const party=(f.elements.party&&f.elements.party.value)||op.party;
+  const ok=opMoveDo(op,t,party,f.elements.mvPri&&f.elements.mvPri.value);if(ok!==false)document.getElementById('modalRoot').innerHTML=''},true);
+}catch(e){console.warn('3.1015',e)}return r};
+const _od=window.opDoc;
+if(typeof _od==='function')window.opDoc=function(bid){const ip=cur(),id=String(bid).replace(/~c$/,''),o=(ip.ops||[]).find(x=>x.id===id);
+ if(o){const ref=o.cdRef||o.docRef||(o.saleLink?{t:'prn',id:o.saleLink}:null),tc=isInc(o)&&/чек/i.test(o.cdType||o.docType||'');
+  if(!ref&&!(o.nc&&o.cd)&&!tc){const root=document.getElementById('modalRoot'),B=(k,t,sm)=>'<button class="sm ghost" style="text-align:left;white-space:normal" data-k="'+k+'">'+t+'<br><small style="font-weight:400">'+sm+'</small></button>';
+   root.innerHTML='<div class="modal"><div class="sheet"><h2>У операции нет документа</h2><div class="hint" style="margin-bottom:8px">'+dmy(o.date)+' · '+esc(o.text||'')+(o.party?' · '+esc(o.party):'')+' · '+fmt(o.sum)+' руб.</div><div style="display:grid;gap:8px">'+(o.nc?B('mk','Создать закрывающий документ','акт или накладная на эту оплату'):'')+B('ed','Изменить операцию','в том числе перенести в расчёты: кредит, возврат, основной долг, лизинг')+B('del','Удалить операцию из книги','запись исчезнет из книги и журнала операций')+'</div><div class="row" style="margin-top:10px"><button class="ghost" type="button" data-k="x">Закрыть</button></div></div></div>';
+   root.onclick=e=>{const b=e.target.closest&&e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;root.onclick=null;root.innerHTML='';
+    if(k==='mk')closeDocChoose(o.id);else if(k==='ed')opForm(o);
+    else if(k==='del')askP('Удалить операцию из книги? Если она пришла из выписки, строка выписки останется и её можно будет внести заново.',{yes:'Удалить',no:'Отмена'}).then(y=>{if(!y)return;ip.ops=ip.ops.filter(x=>x.id!==o.id);save();render(true);toast('Операция удалена',4000)})};return}}
+ return _od.apply(this,arguments)};
+})()}catch(e){console.warn('3.1015',e)}
 
 </script>
 <style id="club4Css">
