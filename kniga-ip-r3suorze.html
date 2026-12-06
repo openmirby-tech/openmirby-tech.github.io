@@ -7616,7 +7616,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261207-5022';
+const APP_BUILD='20261207-5026';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -13876,7 +13876,7 @@ function bkGo(){
     if(x.bankTp&&x.stp&&x.stp!==TAXP[x.taxTp]){try{cpUpsert(ip,party,bkUnpOf(x.o),'supplier')}catch(e){}
       const L=BANKTP_L[x.bankTp],dd=L+', '+doc;ip.settle=ip.settle||[];
       if(x.bankTp==='cr'||x.bankTp==='ret'||x.bankTp==='own'){ip.settle.push({id:uid(),kind:'recv',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});if(x.bankTp==='own'){ip.scat=ip.scat||{};ip.scat[dtKey(party)]='pers'}}
-      else if(x.bankTp==='pr')ip.settle.push({id:uid(),kind:'pay',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});
+      else if(x.bankTp==='pr'||x.bankTp==='rtc')ip.settle.push({id:uid(),kind:'pay',party,sum:x.amt,date:d,doc:dd,bankKey:x.key});
       else{ip.settle.push({id:uid(),kind:'acc',party,sum:x.amt,date:crAccr(ip,party,d,x.bankTp),doc:'Начислено: '+L.toLowerCase()+', '+doc});ip.settle.push({id:uid(),kind:'pay',party,sum:x.amt,date:d,doc:dd,bankKey:x.key})}
       ns++;return}
     try{cpUpsert(ip,party,bkUnpOf(x.o),x.cr?'buyer':'supplier')}catch(e){}
@@ -20127,7 +20127,7 @@ function actRunLegacy(ids,mode,party){
   if(isFl)toast('Физлицо: впишите в поле «Контрагент» ФИО заказчика. Акт составляется на одного человека.',6000);
   prnForm('act_serv',rec,r=>fin(r,isFl?'Акт на физлицо':'Акт'))}
 
-const BANKTP_L={int:'Проценты по кредиту',pr:'Погашение основного долга по кредиту',cr:'Получение кредита',ret:'Возврат денежных средств',own:'Пополнение счёта своими деньгами',fee:'Услуги банка'};
+const BANKTP_L={int:'Проценты по кредиту',pr:'Погашение основного долга по кредиту',cr:'Получение кредита',ret:'Возврат денежных средств',rtc:'Возврат денежных средств клиенту',own:'Пополнение счёта своими деньгами',fee:'Услуги банка'};
 /* операции с банком: кредит, проценты, основной долг, комиссии: банк тоже контрагент */
 function bkBankTp(o){
   const P=String(o.pur||'').toUpperCase(),cr=o.k>0;
@@ -20135,6 +20135,7 @@ function bkBankTp(o){
     if(/ВОЗВРАТ\s+(ДЕНЕЖНЫХ\s+СРЕДСТВ|ОПЛАТЫ|АВАНСА|ПРЕДОПЛАТЫ|ПЛАТ[ЕЁ]ЖА|ИЗЛИШНЕ)/.test(P)&&!/ТОВАР|ПОКУПАТЕЛ/.test(P))return 'ret';
     if(/ПОПОЛНЕНИЕ\s+СЧ[ЕЁ]ТА|ВЗНОС\s+(НАЛИЧН|СОБСТВЕНН)|СОБСТВЕНН\S*\s+СРЕДСТВ/.test(P)&&!/КРЕДИТ|ЗАЙМ/.test(P))return 'own';
     return /КРЕДИТН|ПО КРЕДИТ|КРЕДИТ|ЗАЙМ|ЗАЕМ|ЗАЁМ|ТРАНШ|ОВЕРДРАФТ/.test(P)&&!/ПОГАШЕН|ВОЗВРАТ|ПРОЦЕНТ|ОПЛАТА ТОВАР|ПО ДОГОВОРУ ПОСТАВК/.test(P)?'cr':''}
+  if(/ВОЗВРАТ\s+(ДЕНЕЖНЫХ\s+СРЕДСТВ|ОПЛАТЫ|АВАНСА|ПРЕДОПЛАТЫ|ПЛАТ[ЕЁ]ЖА|ИЗЛИШНЕ)/.test(P)&&!/ТОВАР|КРЕДИТ|ЗАЙМ|ЗАЕМ|ЗАЁМ|ПОСТАВЩИК/.test(P))return 'rtc';
   if(/ПРОЦЕНТ/.test(P))return 'int';
   if(/ОСНОВНОГО ДОЛГА|ПОГАШЕНИЕ КРЕДИТА|ПОГАШЕНИЕ ЗАДОЛЖЕННОСТИ ПО КРЕДИТ|ПОГАШЕНИЕ ОД/.test(P))return 'pr';
   if(/АБОНЕНТСКАЯ ПЛАТА|КОМИССИ|ОБСЛУЖИВАН/.test(P)&&/БАНК/.test(String(o.cp||'').toUpperCase()))return 'fee';
@@ -41752,7 +41753,7 @@ const RS=()=>{ui.reg=ui.reg||{m:'',t:'all',s:'all',src:'all',q:'',v:'name'};retu
 const ST_L={wait:['Ждёт документа','#fff3cd','#8a5a00'],done:['Закрыто документом','#e6f4ea','#1b6b25'],inc:['Доход без документа','#eef0f2','#444']};
 function regFilter(ip,R){const g=RS(),q=ld(g.q||'').trim();
  return R.filter(r=>(!g.m||r.date.slice(0,7)===g.m)&&(g.t==='all'||r.t===g.t)&&(g.s==='all'||r.st===g.s)&&(g.src==='all'||r.src===g.src)&&(!q||ld(r.party+' '+dispName(r.party)+' '+r.text).includes(q)))}
-const rrow=(r,ip)=>{const s=ST_L[r.st];return `<div class="op" data-regop="${E(r.op.id)}" style="cursor:pointer"><div class="l"><div class="t" style="font-size:14px">${dmy(r.date)} · ${E(dispName(r.party))}${r.pk&&r.pk.startsWith('p:')?` <span style="font-size:12px;color:#555">(${r.role==='ip'?'как ИП':'как физлицо'})</span>`:''}${r.dup?' <button type="button" class="sm ghost" data-regok="'+E(r.dupKey)+'" title="Есть другая оплата с той же датой, суммой и плательщиком. Если это разные платежи, нажмите: пометка исчезнет" style="min-height:0;padding:1px 8px;font-size:12px;color:#a30400;border-color:#a30400">повтор? Это разные платежи</button>':''}</div><small style="white-space:normal">${E(String(r.text||'').slice(0,90))}</small><small><span style="padding:1px 6px;border-radius:8px;background:${s[1]};color:${s[2]}">${s[0]}${r.doc?': '+E(r.doc):''}</span> ${r.src==='acq'?'эквайринг':r.src==='bank'?'банк':'вручную'}</small>${r.src==='bank'&&dtKey(r.party)===dtKey(ACQ_PARTY)?'<small style="white-space:normal;color:#8a5a00">Зачислено банком за вычетом комиссии. Полная выручка и плательщики появятся после сопоставления с отчётом эквайринга.</small>':''}${r.st==='wait'&&RS().v==='date'?'<div class="row noprint" style="gap:6px;margin-top:4px"><button type="button" class="sm" data-regdocop="'+E(r.op.id)+'">Создать документ</button></div>':''}</div><div class="s"><b style="color:#1b7a3a">+${fmt(r.sum)}</b></div></div>`};
+const rrow=(r,ip)=>{const s=ST_L[r.st];return `<div class="op" data-regop="${E(r.op.id)}" style="cursor:pointer"><div class="l"><div class="t" style="font-size:14px">${dmy(r.date)} · ${E(dispName(r.party))}${r.pk&&r.pk.startsWith('p:')?` <span style="font-size:12px;color:#555">(${r.role==='ip'?'как ИП':'как физлицо'})</span>`:''}${r.dup?' <button type="button" class="sm ghost" data-regok="'+E(r.dupKey)+'" title="Есть другая оплата с той же датой, суммой и плательщиком. Если это разные платежи, нажмите: пометка исчезнет" style="min-height:0;padding:1px 8px;font-size:12px;color:#a30400;border-color:#a30400">повтор? Это разные платежи</button>':''}</div><small style="white-space:normal">${E(String(r.text||'').slice(0,90))}</small><small><span ${r.st==='done'&&r.op?'data-cdopen="'+E(r.op.id)+'" data-cdd="'+E(r.cdd||'')+'" data-cdn="'+E((/№\s*(\S+)\s+от/.exec(r.doc||'')||[])[1]||'')+'" title="Открыть закрывающий документ" ':''}style="padding:1px 6px;border-radius:8px;background:${s[1]};color:${s[2]}${r.st==='done'&&r.op?';cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px':''}">${s[0]}${r.doc?': '+E(r.doc):''}</span> ${r.src==='acq'?'эквайринг':r.src==='bank'?'банк':'вручную'}</small>${r.src==='bank'&&dtKey(r.party)===dtKey(ACQ_PARTY)?'<small style="white-space:normal;color:#8a5a00">Зачислено банком за вычетом комиссии. Полная выручка и плательщики появятся после сопоставления с отчётом эквайринга.</small>':''}${r.st==='wait'&&RS().v==='date'?'<div class="row noprint" style="gap:6px;margin-top:4px"><button type="button" class="sm" data-regdocop="'+E(r.op.id)+'">Создать документ</button></div>':''}</div><div class="s"><b style="color:#1b7a3a">+${fmt(r.sum)}</b></div></div>`};
 function regHtml(ip,inl){
  const g=RS(),A=regRows(ip),R=regFilter(ip,A);
  const sm=L=>r2(L.reduce((a,r)=>a+r.sum,0)),W=R.filter(r=>r.st==='wait'),D=R.filter(r=>r.st==='done'),I=R.filter(r=>r.st==='inc');
@@ -42470,6 +42471,9 @@ try{Object.assign(HELP_ADD,{'CRM: карточка клиента сверху �
     try{if(!r&&o&&o.k>0){const k=kindOf((o.pur||'')+' '+(o.cp||''),null);if(k)return k}}catch(e){}
     return r};0}catch(e){console.error('3.1056',e)}
 
+  try{const _bc2=bkClass;bkClass=function(o,ip){const r=_bc2.apply(this,arguments);
+    try{if(r&&o&&o.k<0===false&&0){}if(r&&o&&!(o.k>0)&&r.kind!=='skip'&&String(bkBankTp(o))==='rtc'){r.kind='skip';r.nc=false;r.int=false;r.ask=false;r.note='Возврат денег клиенту: это не расход. В книгу доходов и расходов не вносится, идёт в расчёты с клиентом и уменьшает его предоплату. Если это на самом деле оплата поставщику, откройте строку и выберите «Расход».'}}catch(e){console.error('3.1071',e)}
+    return r};0}catch(e){console.error('3.1071',e)}
   const PERS='Личные средства ИП';
   function cands(ip){return (ip.ops||[]).filter(o=>!o.derived&&!o.cd&&(o.kind==='inc'||o.kind==='inc_other')&&kindOf((o.text||'')+' '+(o.party||''),ip)&&(o.bankKey||/выписк/i.test(o.docType||'')))}
   function logOf(ip){return ip.niLog=ip.niLog||[]}
@@ -42657,7 +42661,7 @@ try{Object.assign(HELP_ADD,{'CRM: карточка клиента сверху �
   function filt(R){const g=WS(),q=String(g.q||'').toLowerCase().trim();return R.filter(r=>(!g.m||String(r.date).slice(0,7)===g.m)&&(g.s==='all'||r.st===g.s)&&(g.src==='all'||r.src===g.src)&&(!q||(r.party+' '+r.text).toLowerCase().includes(q)))}
   const sm=L=>r2(L.reduce((a,r)=>a+r.sum,0));
   function row(r){const s=ST[r.st],canDoc=r.op&&r.st==='wait';
-    return '<div class="op" data-woopen="'+E(r.id)+'" style="cursor:pointer"><div class="l"><div class="t" style="font-size:14px">'+dmy(r.date)+' · '+E(r.party)+'</div><small style="white-space:normal">'+E(String(r.text).slice(0,110))+'</small><small><span style="padding:1px 6px;border-radius:8px;background:'+s[1]+';color:'+s[2]+'">'+s[0]+(r.doc?': '+E(r.doc):'')+'</span> '+(r.src==='bank'?'банк':'вручную')+'</small>'+
+    return '<div class="op" data-woopen="'+E(r.id)+'" style="cursor:pointer"><div class="l"><div class="t" style="font-size:14px">'+dmy(r.date)+' · '+E(r.party)+'</div><small style="white-space:normal">'+E(String(r.text).slice(0,110))+'</small><small><span '+(r.st==='done'&&r.op?'data-cdopen="'+E(r.op.id)+'" data-cdd="'+E(r.cdd||'')+'" data-cdn="'+E(r.op.cn||'')+'" title="Открыть закрывающий документ" ':'')+'style="padding:1px 6px;border-radius:8px;background:'+s[1]+';color:'+s[2]+(r.st==='done'&&r.op?';cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px':'')+'">'+s[0]+(r.doc?': '+E(r.doc):'')+'</span> '+(r.src==='bank'?'банк':'вручную')+'</small>'+
       '<div class="row noprint" style="gap:6px;margin-top:4px">'+(canDoc?'<button type="button" class="sm" data-wodoc="'+E(r.op.id)+'">Создать документ</button>':'')+(r.st!=='done'?'<select data-wost="'+E(r.id)+'" title="Перенести эту строку в другую группу" style="font-size:12px;padding:2px 4px;max-width:190px"><option value="">Перенести в группу…</option>'+['wait','free','calc'].filter(k=>k!==r.st).map(k=>'<option value="'+k+'">'+ST[k][0]+'</option>').join('')+'<option value="auto">Определять автоматически</option></select>':'')+(r.party&&r.party!=='Без контрагента'?'<button type="button" class="sm ghost" data-wocp="'+E(r.party)+'">Карточка контрагента</button>':'')+'</div></div><div class="s"><b style="color:#a30400">−'+fmt(r.sum)+'</b></div></div>'}
   window.woHtml=function(ip,inl){
     const g=WS(),A=rows(ip),R=filt(A),MNs=typeof MN!=='undefined'?MN:[];
@@ -42775,6 +42779,22 @@ try{(function(){
  const w=function(){try{ctApply(cur())}catch(e){}return _sv.apply(this,arguments)};
  try{save=w}catch(e){}window.save=w;
  try{Object.assign(HELP_ADD,{'Исправление договоров пачкой и запоминание':'<p>В «Расчётах» откройте контрагента и закладку «Расчёты по договорам». Договор можно назначить отмеченным записям, всем записям выбранного договора или сразу всем записям контрагента. Если прежний номер был опечаткой в платёжке, в окне ответьте «Да»: программа запомнит исправление, и новые платежи с этим номером сразу получат правильный договор. Запомненные исправления видны внизу закладки, их можно отменить.</p>'})}catch(e){}
+})()}catch(e){console.error(e)}
+
+/* 3.1070: зелёная пометка «Закрыто документом» в реестрах открывает сам документ: просмотр, печать, правка */
+try{(function(){
+ function openClosing(opId,cdd,cdn){
+  const ip=cur(),o=(ip.ops||[]).find(x=>x.id===String(opId).replace(/~c$/,''));
+  const ref=o&&(o.cdRef||o.docRef||(o.saleLink?{t:'prn',id:o.saleLink}:null));
+  let prn=ref&&ref.t==='prn'?(ip.prn||[]).find(x=>x.id===ref.id):null;
+  if(!prn&&cdd)prn=(ip.prn||[]).find(x=>x.date===cdd&&String(x.no||'')===String(cdn||''));
+  if(prn){try{prnShow(prn.id)}catch(er){console.error(er);try{opDoc(o.id)}catch(x){toast('Не удалось открыть документ',3000)}return}setTimeout(()=>{const bar=document.querySelector('#prnRoot .prnBar');if(bar&&!bar.querySelector('#prnEd')){const b=document.createElement('button');b.id='prnEd';b.className='sm';b.type='button';b.textContent='Изменить документ';b.onclick=()=>{document.body.classList.remove('prnOn');const r=document.getElementById('prnRoot');if(r)r.remove();prnForm(prn.type,prn)};const pb=bar.querySelector('#prnP');if(pb)pb.after(b);else bar.prepend(b)}},0);return}
+  let d=ref&&ref.t==='doc'?(ip.docs||[]).find(x=>x.id===ref.id):null;
+  if(!d&&cdd)d=(ip.docs||[]).find(x=>x.date===cdd&&String(x.no||'')===String(cdn||''));
+  if(d){docForm(d);return}
+  if(o){try{opDoc(o.id)}catch(e){toast('Не удалось открыть документ',3000)}}else toast('Документ не найден',3000)}
+ window.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-cdopen]');if(!c)return;e.preventDefault();e.stopImmediatePropagation();openClosing(c.dataset.cdopen,c.dataset.cdd,c.dataset.cdn)},true);
+ try{Object.assign(HELP_ADD,{'Открыть закрывающий документ из реестра':'<p>В реестрах поступлений и списаний зелёная пометка «Закрыто документом: № … от …» кликабельна. Нажмите на неё, и откроется сам документ: его можно посмотреть, распечатать и нажать «Изменить документ». Если нажать на саму карточку, откроется оплата.</p>'})}catch(e){}
 })()}catch(e){console.error(e)}
 
 </script>
