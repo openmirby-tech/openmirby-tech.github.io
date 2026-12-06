@@ -7616,7 +7616,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261206-5012';
+const APP_BUILD='20261207-5022';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -41553,24 +41553,52 @@ function ctSet(ip,e,val){let n=0;
  const o=(ip.ops||[]).find(x=>(e.opId&&x.id===e.opId)||(e.bk&&x.bankKey===e.bk));if(o){o.ct=val;n++}
  return n}
 function ctParse(t){const m=/№?\s*(.+?)\s+от\s+(\d{2})\.(\d{2})\.(\d{4})/.exec(String(t||''));if(m)return {no:m[1].replace(/^№\s*/,''),dt:m[4]+'-'+m[3]+'-'+m[2]};return {no:String(t||'').replace(/^№\s*/,''),dt:''}}
-function ctAsk(key,ents,cur0,title){const ip=cur(),m0=(ip.cpty||[]).length,P=ctParse(cur0===CT_NONE?'':cur0);
+function ctAsk(key,ents,cur0,title){const ip=cur(),P=ctParse(cur0===CT_NONE?'':cur0);
  const party=(ents[0]&&ents[0].party)||'';
- miniForm(title,[{n:'no',l:'Номер договора (пусто: без договора)',v:P.no,list:(()=>{try{return ctList(ip,party).map(x=>ctParse(x).no)}catch(e){return []}})()},{n:'dt',l:'Дата договора',t:'date',v:P.dt}],o=>{
-  const no=String(o.no||'').trim(),val=no?('№ '+no+(o.dt?' от '+dmy(o.dt):'')):'';
+ let known=[];try{known=ctList(ip,party).map(ctParse).filter(x=>x.no)}catch(e){}
+ const find=no=>{no=String(no||'').trim().toLowerCase();if(!no)return null;return known.find(x=>x.no.toLowerCase()===no&&x.dt)||null};
+ const nums=[...new Set(known.map(x=>x.no))];
+ miniForm(title,[{n:'no',l:'Номер договора (пусто: без договора)',v:P.no,list:nums},{n:'dt',l:'Дата договора (подставляется, если договор уже есть в списке)',t:'date',v:P.dt}].concat(P.no?[{n:'rm',l:'Прежний номер «'+P.no+'» был опечаткой в платёжке?',opts:[['0','Нет, исправить только эти записи'],['1','Да: впредь считать этот номер договором, который указан выше (для этого контрагента), и подставлять его в новые платежи']],v:'0'}]:[]),o=>{
+  let rmSaved=0;const no=String(o.no||'').trim();let dt=o.dt;
+  if(no&&!dt){const k=find(no);if(k)dt=k.dt}
+  const val=no?('№ '+no+(dt?' от '+dmy(dt):'')):'';
   let n=0;ents.forEach(e=>{n+=ctSet(ip,e,val)});
   if(val)try{ctLearn(ip,party,val,'')}catch(er){}
-  save();toast('Договор исправлен в записях: '+ents.length,3000);setTimeout(()=>{try{stActOpen(key,'ctr');render(true)}catch(e){}},60)});}
+  if(o.rm==='1'&&val&&P.no&&ctKey(P.no)!==ctKey(no)){const cc=cpMatch(ip,party);if(cc){cc.ctMap=cc.ctMap||{};cc.ctMap[ctKey(P.no)]={to:val,from:cur0};rmSaved=1;toast('Запомнено: договор «'+P.no+'» теперь считается «'+val+'»',4500)}}
+  save();window._ctMsg='Готово: договор '+(val?'«'+val+'»':'«без указания договора»')+' назначен записям: '+ents.length+(rmSaved?'. Исправление запомнено: платежи со старым номером будут получать этот договор автоматически.':'.');toast('Договор исправлен в записях: '+ents.length,3000);setTimeout(()=>{try{stActOpen(key,'ctr');render(true)}catch(e){}},60)});
+ const inject=()=>{try{const f=document.getElementById('mf');if(f&&!f.querySelector('#ctBox')){const sm=ents.reduce((x,e)=>x+(+e.debit||0)+(+e.credit||0),0),was={};ents.forEach(e=>{const k=e.ct||CT_NONE;was[k]=(was[k]||0)+1});
+   const box=document.createElement('div');box.id='ctBox';box.className='hint';box.style.cssText='margin:6px 0;padding:8px 10px;border-left:4px solid #d4a017;background:#fffbe8';
+   box.innerHTML='<b>Что произойдёт.</b> Договор будет изменён у записей: '+ents.length+' (на сумму '+fmt(Math.round(sm*100)/100)+').<br>Сейчас у них: '+Object.keys(was).map(k=>E(k)+' ('+was[k]+')').join('; ')+'.<br><span id="ctPrev"></span><div style="margin-top:4px;font-size:12px">'+ents.slice(0,6).map(e=>dmy(e.date)+' · '+fmt((+e.debit||0)+(+e.credit||0))).join(' &nbsp;|&nbsp; ')+(ents.length>6?' &nbsp;и ещё '+(ents.length-6):'')+'</div>';
+   const h2=f.querySelector('h2');if(h2)h2.after(box);else f.prepend(box);
+   const ni0=f.querySelector('[name=no]'),di0=f.querySelector('[name=dt]'),pv=box.querySelector('#ctPrev');
+   const upd=()=>{const n=String(ni0.value||'').trim(),k=find(n),d=di0.value||(k?k.dt:'');pv.innerHTML='<b>Результат: '+(n?'№ '+E(n)+(d?' от '+dmy(d):''):'без указания договора')+'</b> у всех этих записей. Нажмите «Сохранить», чтобы применить.'};
+   ['input','change'].forEach(ev=>{ni0.addEventListener(ev,upd);di0.addEventListener(ev,upd)});upd()}}catch(e){console.error(e)}};
+ inject();setTimeout(inject,60);setTimeout(inject,300);
+ try{const f=document.getElementById('mf'),ni=f&&f.querySelector('[name=no]'),di=f&&f.querySelector('[name=dt]');
+  if(ni&&di){const fill=()=>{const k=find(ni.value);if(k)di.value=k.dt};ni.addEventListener('input',fill);ni.addEventListener('change',fill)}}catch(e){}}
 let ENT=[];
 function ctrTab(ip,m,from,to){
  const R=ctrRows(ip,m.key,from,to),A=settleAll(ip).filter(e=>dtKey(e.party)===m.key);ENT=[];
  if(!R.length)return '<div class="hint">По этому контрагенту пока нет записей.</div>';
- let h='<div class="hint noprint">Нажмите на договор, чтобы увидеть записи (даты платежей и документов). Если договор указан неверно, исправьте его у одной записи или у всех записей договора сразу.</div>';
- R.forEach((r,ri)=>{const L=A.filter(e=>(e.ct||CT_NONE)===r.ct).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  h+=`<details class="card" ${R.length<=2||r.ct===CT_NONE?'open':''} style="margin:6px 0"><summary style="cursor:pointer"><b>${E(r.ct)}</b> <small>дебет ${fmt(r.d)} · кредит ${fmt(r.c)} · остаток ${fmt(r.close)}</small></summary>`
-  +`<div class="row" style="margin:6px 0"><button class="sm" type="button" data-mcb="all" data-r="${ri}">Изменить договор у всех записей (${L.length})</button></div>`
-  +L.map(e=>{const i=ENT.push(e)-1;return `<div class="op"><div class="l"><div class="t" style="font-size:14px">${E(String(e.doc||'').slice(0,110))}</div><small>${dmy(e.date)} · ${e.debit?'оплата '+fmt(e.debit):'получено '+fmt(e.credit)} руб.</small></div><div class="s"><button class="sm ghost" type="button" data-mcb="one" data-i="${i}">Изменить договор</button></div></div>`}).join('')+`</details>`;
-  r._L=L});
- ctrTab.R=R;return h}
+ ui.ctSel=ui.ctSel||{};let sel=ui.ctSel[m.key];if(sel===undefined||!R.some(r=>r.ct===sel))sel=R.length===1?R[0].ct:'';
+ const th='padding:5px 7px;text-align:right;white-space:nowrap',tdn='padding:5px 7px;text-align:right;white-space:nowrap',T={open:0,d:0,c:0,close:0};
+ R.forEach(r=>{T.open=r2(T.open+r.open);T.d=r2(T.d+r.d);T.c=r2(T.c+r.c);T.close=r2(T.close+r.close)});
+ let h=(window._ctMsg?'<div class="card" style="margin:6px 0;border-left:5px solid #1b7a3a;background:#eef8f0"><b>'+E(window._ctMsg)+'</b></div>':'');window._ctMsg='';
+ h+='<div class="hint noprint">Нажмите на строку договора, и ниже откроются все платежи и документы по нему: даты, назначения, суммы. Если договор указан неверно, исправьте его у одной записи или у всех записей договора сразу.</div>'
+ +'<div style="overflow:auto;margin:6px 0"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="background:#f4ecd0"><th style="padding:5px 7px;text-align:left">Договор</th><th style="'+th+'">Остаток на начало</th><th style="'+th+'">Дебет (оплата, отгрузка)</th><th style="'+th+'">Кредит (получено)</th><th style="'+th+'">Остаток на конец</th></tr></thead><tbody>'
+ +R.map((r,ri)=>{const on=sel===r.ct;return '<tr data-mcb="sel" data-r="'+ri+'" title="Показать платежи и документы по этому договору" style="cursor:pointer;border-top:1px solid #eee'+(on?';background:#fff3cd;font-weight:700':'')+'"><td style="padding:5px 7px">'+(on?'▾ ':'▸ ')+E(r.ct)+'</td><td style="'+tdn+'">'+fmt(r.open)+'</td><td style="'+tdn+'">'+fmt(r.d)+'</td><td style="'+tdn+'">'+fmt(r.c)+'</td><td style="'+tdn+';font-weight:700">'+fmt(r.close)+'</td></tr>'}).join('')
+ +(R.length>1?'<tr style="border-top:2px solid #d4a017;font-weight:700"><td style="padding:5px 7px">Итого</td><td style="'+tdn+'">'+fmt(T.open)+'</td><td style="'+tdn+'">'+fmt(T.d)+'</td><td style="'+tdn+'">'+fmt(T.c)+'</td><td style="'+tdn+'">'+fmt(T.close)+'</td></tr>':'')+'</tbody></table></div>';
+ R.forEach((r,ri)=>{r._L=A.filter(e=>(e.ct||CT_NONE)===r.ct).sort((a,b)=>String(a.date).localeCompare(String(b.date)))});
+ const cur0=R.find(r=>r.ct===sel);
+ if(cur0){const L=cur0._L;
+  h+='<div id="ctRecs" class="card" style="margin:8px 0;border-left:5px solid #a30400"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+E(cur0.ct)+': записей '+L.length+'</b><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm ghost" type="button" data-mcb="chk">Назначить договор отмеченным</button><button class="sm" type="button" data-mcb="all" data-r="'+R.indexOf(cur0)+'">Изменить договор у всех записей ('+L.length+')</button></span></div>'
+  +'<div id="ctWarn" class="warn amber" style="display:none;margin-top:6px"><b>Ничего не отмечено.</b> Поставьте галочки слева у нужных записей (или верхнюю галочку, чтобы отметить все), затем снова нажмите «Назначить договор отмеченным». Откроется окно, где будет видно, у скольких записей изменится договор и что получится.</div>'+'<div style="overflow:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#f4ecd0"><th style="padding:4px 6px"><input type="checkbox" data-mckall="1" title="Выбрать все"></th><th style="padding:4px 6px;text-align:left">Дата</th><th style="padding:4px 6px;text-align:left">Платёж или документ</th><th style="'+th+'">Оплата</th><th style="'+th+'">Получено</th><th></th></tr></thead><tbody>'
+  +L.map(e=>{const i=ENT.push(e)-1;return '<tr style="border-top:1px solid #eee"><td style="padding:4px 6px"><input type="checkbox" data-mck="'+i+'"></td><td style="padding:4px 6px;white-space:nowrap">'+dmy(e.date)+'</td><td style="padding:4px 6px">'+E(String(e.doc||'').slice(0,140))+'</td><td style="'+tdn+'">'+(e.debit?fmt(e.debit):'')+'</td><td style="'+tdn+'">'+(e.credit?fmt(e.credit):'')+'</td><td style="padding:4px 6px"><button class="sm ghost" type="button" data-mcb="one" data-i="'+i+'">Изменить договор</button></td></tr>'}).join('')
+  +'</tbody></table></div></div>'}
+ ctrTab.R=R;ctrTab.A=A;
+ h+='<div class="row noprint" style="margin:6px 0"><button class="sm" type="button" data-mcb="allp">Назначить один договор всем записям контрагента ('+A.length+')</button></div>';
+ {const cc=cpMatch(ip,m.party),mp=cc&&cc.ctMap?Object.keys(cc.ctMap):[];if(mp.length)h+='<div class="card noprint" style="margin:6px 0"><b>Запомненные исправления договоров</b><div class="hint">Платёж с прежним номером автоматически получает правильный договор, даже если в назначении платежа указано неверно.</div>'+mp.map(k=>'<div class="op"><div class="l"><div class="t" style="font-size:14px">'+E(cc.ctMap[k].from||k)+' → '+E(cc.ctMap[k].to)+'</div></div><div class="s"><button class="sm ghost" type="button" data-mcb="unmap" data-k="'+E(k)+'">Отменить</button></div></div>').join('')+'</div>'}
+ return h}
 function docsTab(ip,m,from,to,ck){
  let h='';if(/^(goods|serv|oth)$/.test(ck)){try{h+=supDocPanel(ip,m,from,to)}catch(e){}}
  const seen=new Set(),L=settleAll(ip).filter(e=>dtKey(e.party)===m.key&&e.src==='doc'&&e.docId&&!seen.has(e.docId)&&seen.add(e.docId));
@@ -41593,9 +41621,13 @@ window.stActOpen=stActOpen;
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#modalRoot [data-mt]');if(t){e.preventDefault();e.stopPropagation();stActOpen(t.dataset.k,t.dataset.mt);return}
  const b=e.target.closest&&e.target.closest('#modalRoot [data-mcb]');if(!b)return;e.preventDefault();e.stopPropagation();
  const key=(document.querySelector('#modalRoot [data-mt]')||{dataset:{}}).dataset.k;if(!key)return;
+ if(b.dataset.mcb==='chk'){const L=[...document.querySelectorAll('#modalRoot [data-mck]:checked')].map(x=>ENT[+x.dataset.mck]).filter(Boolean);if(!L.length){const w=document.getElementById('ctWarn');if(w){w.style.display='block';w.scrollIntoView({block:'center',behavior:'smooth'})}toast('Отметьте записи галочками',3000);return}ctAsk(key,L,'','Договор для отмеченных записей: '+L.length);return}
+ if(b.dataset.mcb==='allp'){const L=ctrTab.A||[];if(!L.length)return;ctAsk(key,L,'','Договор для всех записей контрагента: '+L.length);return}
+ if(b.dataset.mcb==='unmap'){const ip=cur(),cc=cpMatch(ip,(ctrTab.A&&ctrTab.A[0]&&ctrTab.A[0].party)||'');if(cc&&cc.ctMap){delete cc.ctMap[b.dataset.k];save();stActOpen(key,'ctr')}return}
+ if(b.dataset.mcb==='sel'){const r=(ctrTab.R||[])[+b.dataset.r];if(!r)return;ui.ctSel=ui.ctSel||{};ui.ctSel[key]=ui.ctSel[key]===r.ct?'__none':r.ct;const sc=(document.querySelector('#modalRoot .sheet')||{}).scrollTop||0;stActOpen(key,'ctr');const sh=document.querySelector('#modalRoot .sheet');if(sh)sh.scrollTop=sc;setTimeout(()=>{const x=document.getElementById('ctRecs');if(x)x.scrollIntoView({block:'nearest',behavior:'smooth'})},50);return}
  if(b.dataset.mcb==='one'){const en=ENT[+b.dataset.i];if(en)ctAsk(key,[en],en.ct||CT_NONE,'Договор по записи: '+dmy(en.date))}
  else{const r=(ctrTab.R||[])[+b.dataset.r];if(r&&r._L)ctAsk(key,r._L,r.ct,'Договор: '+r.ct)}},true);
-document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.mctf===undefined)return;e.stopPropagation();ui.ctf={k:t.dataset.mctf,v:t.value};stActOpen(t.dataset.mctf,'act')},true);
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&(t.dataset.mckall!==undefined||t.dataset.mck!==undefined)){if(t.dataset.mckall!==undefined)document.querySelectorAll('#modalRoot [data-mck]').forEach(x=>x.checked=t.checked);const n=document.querySelectorAll('#modalRoot [data-mck]:checked').length,bt=document.querySelector('#modalRoot [data-mcb=chk]');if(bt)bt.textContent='Назначить договор отмеченным'+(n?' ('+n+')':'');const w=document.getElementById('ctWarn');if(w&&n)w.style.display='none';return}if(!t||!t.dataset||t.dataset.mctf===undefined)return;e.stopPropagation();ui.ctf={k:t.dataset.mctf,v:t.value};stActOpen(t.dataset.mctf,'act')},true);
 try{Object.assign(HELP_ADD,{'Акт сверки: закладки и исправление договора':'<p>Акт сверки открывается окном при нажатии на контрагента. В окне три закладки: «Акт сверки», «Расчёты по договорам» и «Закрывающие документы». В «Расчётах по договорам» нажмите на договор, чтобы увидеть записи с датами платежей и документов. Кнопка «Изменить договор» у записи или «Изменить договор у всех записей» меняет номер и дату договора в выписке, документе и расчётах сразу. Так можно исправить ошибочную дату или указать договор у записей «Без указания договора».</p>'})}catch(e){}
 })()}catch(e){console.warn('3.1024',e)}
 /* 3.1025: единый порядок названий (Фамилия Имя Отчество, ИП / НАЗВАНИЕ, ООО), «Физическое лицо» без «(не определено)», плательщик из назначения платежа вместо банка, реестр всех поступлений, «Ждут закрывающего документа» по плательщикам */
@@ -42727,6 +42759,23 @@ try{(function(){
   '.modal .sheet>h2,.modal .sheet>form>h2{padding-right:140px;overflow-wrap:anywhere;line-height:1.25}';
   document.head.appendChild(st);
 })()}catch(e){console.warn('3.1063',e)}
+
+/* 3.1067: убрана плавающая кнопка «+ Операция» (добавление операции остаётся в «Журнале» и боковой панели) */
+try{const st=document.createElement('style');st.id='st1067';st.textContent='.fab[data-act="add"]{display:none!important}';document.head.appendChild(st)}catch(e){}
+
+/* 3.1068: утверждённые исправления договоров: платёж со старым (ошибочным) номером получает правильный договор автоматически */
+try{(function(){
+ function ctApply(ip){if(!ip||!ip.cpty)return 0;let n=0;
+  ip.cpty.forEach(c=>{if(!c.ctMap)return;const K=Object.keys(c.ctMap);if(!K.length)return;
+   const fix=(x,party)=>{if(!x||!x.ct||!party||!cpOwns(c,party))return;const nk=ctKey(ctNumOf(x.ct)||x.ct),m=c.ctMap[nk];if(m&&m.to&&x.ct!==m.to){x.ct=m.to;n++}};
+   (ip.settle||[]).forEach(e=>fix(e,e.party));(ip.ops||[]).forEach(o=>{if(!o.derived)fix(o,o.party)});
+   (ip.docs||[]).forEach(d=>fix(d,d.supplier||d.buyer||d.party))});
+  return n}
+ const _sv=window.save||save;
+ const w=function(){try{ctApply(cur())}catch(e){}return _sv.apply(this,arguments)};
+ try{save=w}catch(e){}window.save=w;
+ try{Object.assign(HELP_ADD,{'Исправление договоров пачкой и запоминание':'<p>В «Расчётах» откройте контрагента и закладку «Расчёты по договорам». Договор можно назначить отмеченным записям, всем записям выбранного договора или сразу всем записям контрагента. Если прежний номер был опечаткой в платёжке, в окне ответьте «Да»: программа запомнит исправление, и новые платежи с этим номером сразу получат правильный договор. Запомненные исправления видны внизу закладки, их можно отменить.</p>'})}catch(e){}
+})()}catch(e){console.error(e)}
 
 </script>
 <style id="club4Css">
