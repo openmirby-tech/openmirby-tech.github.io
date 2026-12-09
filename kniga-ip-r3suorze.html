@@ -7617,7 +7617,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261209-5159';
+const APP_BUILD='20261209-5160';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -41273,12 +41273,28 @@ const _dno=docNewOpen;docNewOpen=function(){const c=window.__dctx,D=DC[c];_dno.a
  const h2=root.querySelector('h2');if(h2)h2.textContent='Составить документ: '+D.n;
  const hn=root.querySelector('.hint');if(hn)hn.textContent=D.h+' Откроется форма, после «Сформировать» документ покажется для просмотра, и вы решите, сохранить его или нет.';
  const row=root.querySelector('.sheet>.row:last-child');if(row&&!row.querySelector('[data-all]')){const a=document.createElement('button');a.type='button';a.className='sm ghost';a.dataset.all='1';a.textContent='Показать все документы';a.onclick=()=>{window.__dctx='';docNewOpen()};row.appendChild(a)}};
+/* 3.1166: вставка выписки Паритетбанка блоками (строка операции, строка «Контрагент», строка «Назначение:» с переносами) без строки заголовков */
+function pbBlocks(txt){
+ const head=/^[^\t]*\t+\s*\d{1,2}\/\d{2}\/\d{4}\t/,isA=x=>/^-?\d[\d\s ]*,\d{2}$/.test(x),rows=[];let cur=null,mode='';
+ txt.split(/\r?\n/).forEach(raw=>{
+  if(head.test(raw)){const c=raw.split('\t').map(x=>x.trim()),di=c.findIndex(x=>/^\d{1,2}\/\d{2}\/\d{4}$/.test(x)),am=c.slice(di+1).filter(isA);
+   if(di<0||am.length<2){cur=null;return}
+   const u=c.slice().reverse().find(x=>/^\d{9}$/.test(x))||'';
+   cur={n:c[0],dt:c[di],acc:c.find(x=>/^BY\d{2}/i.test(x))||'',unp:u,d:am[0],k:am[1],cp:'',pur:''};rows.push(cur);mode='';return}
+  if(!cur)return;
+  const m=raw.match(/^\s*(Контрагент|Назначение:)\t+(.*)$/);
+  if(m){if(m[1]==='Контрагент'){cur.cp=m[2].trim();mode='cp'}else{cur.pur=m[2].replace(/\t+$/,'');mode='pur'}return}
+  const t=raw.replace(/^\t+|\t+$/g,'');if(!t.trim())return;
+  if(mode==='pur')cur.pur+=t;else if(mode==='cp')cur.cp+=t});
+ if(rows.length<1)return null;
+ return [['Номер документа','Дата операции','Контрагент','УНП','IBAN','Назначение платежа','Дебет','Кредит']].concat(rows.map(o=>[o.n,o.dt,o.cp,o.unp,o.acc,o.pur.replace(/\s+/g,' ').trim(),o.d,o.k]))}
+window.pbBlocks=pbBlocks;
 function bankPaste(){
  const root=$('#modalRoot');
- root.innerHTML=`<div class="modal"><form class="sheet" id="bpf"><h2>Вставить банковскую выписку</h2><div class="hint">Скопируйте строки выписки из Excel, Word или интернет-банка вместе со строкой заголовков (дата, контрагент, назначение платежа, дебет, кредит) и вставьте сюда. Приложение определит столбцы так же, как при загрузке файла, и покажет операции для проверки перед внесением.</div><textarea name="t" rows="10" style="width:100%;margin:8px 0" placeholder="Вставьте строки выписки"></textarea><div class="row"><button class="red" type="submit">Разобрать выписку</button><button type="button" class="ghost" id="bpc">Закрыть</button></div></form></div>`;
+ root.innerHTML=`<div class="modal"><form class="sheet" id="bpf"><h2>Вставить банковскую выписку</h2><div class="hint">Скопируйте строки выписки из Excel, Word или интернет-банка вместе со строкой заголовков (дата, контрагент, назначение платежа, дебет, кредит) и вставьте сюда. Выписку Паритетбанка, где у каждой операции три строки (операция, Контрагент, Назначение), можно вставлять без заголовков. Приложение определит столбцы так же, как при загрузке файла, и покажет операции для проверки перед внесением.</div><textarea name="t" rows="10" style="width:100%;margin:8px 0" placeholder="Вставьте строки выписки"></textarea><div class="row"><button class="red" type="submit">Разобрать выписку</button><button type="button" class="ghost" id="bpc">Закрыть</button></div></form></div>`;
  $('#bpc').onclick=()=>{root.innerHTML=''};
  $('#bpf').onsubmit=e=>{e.preventDefault();const txt=e.target.t.value;if(!txt.trim()){toast('Вставьте строки выписки');return}
-  const aoa=txt.split(/\r?\n/).filter(l=>l.trim()&&!/^\s*```/.test(l)&&!/^\s*\|?[\s:\-|]+\|?\s*$/.test(l)).map(l=>{l=l.trim();if(l[0]==='|'){l=l.replace(/^\||\|$/g,'');return l.split('|').map(x=>x.trim())}return l.split(l.indexOf('\t')>=0?'\t':';').map(x=>x.trim())});
+  const aoa=pbBlocks(txt)||txt.split(/\r?\n/).filter(l=>l.trim()&&!/^\s*```/.test(l)&&!/^\s*\|?[\s:\-|]+\|?\s*$/.test(l)).map(l=>{l=l.trim();if(l[0]==='|'){l=l.replace(/^\||\|$/g,'');return l.split('|').map(x=>x.trim())}return l.split(l.indexOf('\t')>=0?'\t':';').map(x=>x.trim())});
   root.innerHTML='';
   try{if(!bkFromAoa(aoa)){BNK.aoa=aoa;BNK.info={map:{hr:0,cols:{}}};toast('Столбцы выписки определить не удалось. Укажите их вручную, приложение запомнит.',6000);bkRemap()}}catch(er){console.error(er);toast('Не удалось разобрать выписку')}}}
 const PT={adv:['Вставить таблицу расходов','Скопируйте таблицу расходов подотчётного лица: дата, номер документа, поставщик, наименование, количество, цена или сумма. Подойдёт таблица от нейросети по фото чеков.'],
@@ -46956,6 +46972,8 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   let mq=0;try{new MutationObserver(()=>{clearTimeout(mq);mq=setTimeout(mergeEx,120)}).observe(document.body,{childList:true,subtree:true})}catch(e){}
   setTimeout(mergeEx,700);
 }catch(e){console.warn('3.1163',e)}})();
+
+try{HELP_ADD['Вставка выписки Паритетбанка из Excel или Word']='<p>В «Вставить выписку» можно вставить выписку Паритетбанка так, как она выглядит в Excel: у каждой операции три строки (номер и сумма, «Контрагент», «Назначение:»). Строку заголовков копировать не нужно. Приложение само склеит назначение, которое банк переносит на несколько строк, возьмёт первую сумму как списание, вторую как поступление и покажет операции для проверки перед внесением.</p>';HELP_ORDER[0][1].push('Вставка выписки Паритетбанка из Excel или Word')}catch(e){}
 
 </script>
 <style id="club4Css">
