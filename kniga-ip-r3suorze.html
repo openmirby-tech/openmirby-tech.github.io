@@ -1093,7 +1093,7 @@ function askText(title,label,o){o=o||{};return new Promise(res=>{
     return false;
   };
 })();
-window.addEventListener('error',e=>{try{const m=String(e.message||'');if(m&&!/ResizeObserver|Script error|Failed to fetch|Load failed|importScripts/.test(m))toast('Ошибка в приложении: '+m.slice(0,150),8000)}catch(x){}});
+window.addEventListener('error',e=>{try{const m=String(e.message||'');if(m&&!/ResizeObserver|Script error|Failed to fetch|Load failed|importScripts/.test(m))toast('Ошибка в приложении: '+m.slice(0,150)+(e.lineno?' (место '+e.lineno+':'+(e.colno||0)+')':''),8000)}catch(x){}});
 /* годы для выбора: 2024-2030 (справочные данные есть с 2024 года) и текущий год ИП, если он вне диапазона */
 const YEARS=(()=>{const a=[],e=Math.max(2032,new Date().getFullYear()+4);for(let y=2023;y<=e;y++)a.push(y);return a})();
 const PARAM_YEAR=2026;
@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261225-5173';
+const APP_BUILD='20261225-5174';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -47767,10 +47767,10 @@ const _show=bkShow;bkShow=function(){const ip=cur();try{prep(ip)}catch(e){consol
 function full(ip){let n=0;const M=new Map();(BNK.rows||[]).forEach(x=>{const t=bkTxt68(x.o.pur);if(t.length>120)M.set(x.key,t)});if(!M.size)return 0;
  const fix=(o,f,k)=>{const t=M.get(k),v=String(o[f]||'');if(t&&v.length>=120&&v.length<t.length&&t.startsWith(v)){o[f]=t;n++}};
  (ip.ops||[]).forEach(o=>{if(o.bankKey)fix(o,'text',o.bankKey)});finOf(ip).mv.forEach(m=>{if(m.key)fix(m,'text',m.key)});(ip.settle||[]).forEach(s=>{if(s.bankKey)fix(s,'pur',s.bankKey)});return n}
-const _go=bkGo;bkGo=function(){const ip=cur(),R=BNK.rows||[],Q=[];try{R.forEach(x=>{if(!x.fix68)return;if(!x.on||x.kind!=='inc'){x.dup=true;x.dupSt=true;x.on=false;return}Q.push(x)});
+const _go=bkGo;bkGo=function(){const ip=cur(),R=BNK.rows||[],Q=[],o74=ip.ops,s74=ip.settle;try{R.forEach(x=>{if(!x.fix68)return;if(!x.on||x.kind!=='inc'){x.dup=true;x.dupSt=true;x.on=false;return}Q.push(x)});
   if(Q.length){const K=new Set(Q.map(x=>x.key)),I=new Set(Q.map(x=>x.fix68.id));ip.ops=ip.ops.filter(o=>!I.has(o.id));ip.settle=(ip.settle||[]).filter(s=>!(K.has(s.bankKey)||K.has(s.acqKey)))}
   full(ip)}catch(e){console.warn('5168 go',e)}
- const r=_go.apply(this,arguments);
+ const r=_go.apply(this,arguments);if(BNK.rows){if(Q.length){ip.ops=o74;ip.settle=s74}return r}
  try{if(Q.length){Q.forEach(x=>{const o=(ip.ops||[]).find(z=>z.bankKey===x.key);if(!o)return;const w=x.fix68;o.id=w.id;['ct','cmt','note','acctId','art'].forEach(k=>{if(w[k]&&!o[k])o[k]=w[k]})});save();render(true)}}catch(e){console.warn('5168 id',e)}return r};
 HELP_ADD['Комиссия банка по эквайрингу в выписке']='<p>Банк присылает деньги за оплаты картой уже без своей комиссии. Если в назначении платежа написано, например, «на общую сумму 496.00, комиссия 14.88», приложение делит зачисление само: 496,00 записывает поступлением от покупателей, а 14,88 расходом «Комиссия банка по эквайрингу».</p><p>Проверка простая: полная сумма минус комиссия должна быть равна зачислению. Если не сходится, приложение ничего не делит.</p><p>Если выписка уже загружена и комиссии в ней не учтены, удалять её не нужно. Загрузите тот же файл ещё раз и нажмите «Внести»: прежние записи обновятся, дублей не будет. Записи, к которым уже есть акт, приложение не меняет и покажет отдельным списком.</p><p>При нормативе расходов 20% или 30% комиссия отдельным расходом не учитывается.</p>';
 HELP_ORDER[0][1].push('Комиссия банка по эквайрингу в выписке');
@@ -47818,7 +47818,7 @@ window.acq35Sync=function(ip){const R={n:0,s:0,bad:[],back:0,txt:''};if(!(ip.ret
  if(R.n)R.txt='Оплаты картой, которые пришли по выписке и уже есть в кассе ('+R.n+' на '+fmt(R.s)+' руб.), второй раз доходом не станут. ';
  if(R.bad.length)R.txt+='Не сошлись оплаты картой за '+R.bad.slice(0,4).map(b=>dmy(b.d)+' (касса '+fmt(b.k)+', банк '+fmt(b.b)+')').join(', ')+(R.bad.length>4?' и ещё '+(R.bad.length-4):'')+'. ';
  return R};
-const _go=bkGo;bkGo=function(){const r=_go.apply(this,arguments);try{const ip=cur(),A=window.acq35Sync(ip);if(A&&(A.n||A.bad.length||A.back)){save();render(true);const sh=document.querySelector('#modalRoot .sheet');if(sh&&A.txt){const e=document.createElement('div');e.className='card';e.style.cssText='border-left:4px solid #2e7d32;margin:8px 0;font-size:14px;line-height:1.45';e.textContent=A.txt;const h=sh.querySelector('h2');h?h.insertAdjacentElement('afterend',e):sh.prepend(e)}}window.acqWarn70&&window.acqWarn70(ip,1)}catch(e){console.warn('5169 go',e)}return r};
+const _go=bkGo;bkGo=function(){const r=_go.apply(this,arguments);if(BNK.rows)return r;try{const ip=cur(),A=window.acq35Sync(ip);if(A&&(A.n||A.bad.length||A.back)){save();render(true);const sh=document.querySelector('#modalRoot .sheet');if(sh&&A.txt){const e=document.createElement('div');e.className='card';e.style.cssText='border-left:4px solid #2e7d32;margin:8px 0;font-size:14px;line-height:1.45';e.textContent=A.txt;const h=sh.querySelector('h2');h?h.insertAdjacentElement('afterend',e):sh.prepend(e)}}window.acqWarn70&&window.acqWarn70(ip,1)}catch(e){console.warn('5169 go',e)}return r};
 HELP_ADD['Возвраты и аннулирования в отчёте № 35']='<p>В отчёте № 35 графа «Выручка» уже уменьшена на возвраты, а графы «наличными» и «безналичными» показывают все пробитые чеки. Например: наличными 380, картами 340, возврат 280, выручка 440.</p><p>В книгу попадает 440. По дням с возвратом приложение спросит, как вернули деньги: наличными или на карту. От этого зависит приходный ордер. Если вернули наличными, ордер составится на 100 (380 минус 280). Если за день вернули наличными больше, чем приняли, составится расходный ордер на разницу.</p><p>Если выписка банка уже загружена, приложение подскажет способ само: сравнит оплаты картой по кассе с суммой, которую зачислил банк за этот день.</p><p>Возврат за продажу прошлого месяца или года уменьшит выручку в день возврата. Если это другой год или уже сданная декларация, проверьте, не нужно ли уточнить прошлый период.</p>';
 HELP_ADD['Оплаты картой: касса и выписка банка']='<p>Одна и та же оплата картой видна дважды: в отчёте № 35 и в выписке банка. Доходом она должна стать один раз.</p><p>Если загружены оба файла, приложение сравнивает оплаты картой по кассе за день с зачислением банка за этот же день. Когда суммы равны, доход остаётся по кассе, а зачисление показывается в графе 7 и закрывающего документа не требует. Комиссия банка остаётся в расходах.</p><p>Если суммы не сошлись, приложение назовёт день и обе суммы и ничего не изменит. Порядок загрузки файлов не важен.</p>';
 HELP_ORDER[0][1].push('Возвраты и аннулирования в отчёте № 35','Оплаты картой: касса и выписка банка');
@@ -48010,6 +48010,50 @@ const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{i
 HELP_ADD['Выписка Паритетбанка: какой файл скачивать']='<p>Выписку расчётного счёта из eParitet скачивайте в формате CSV: в нём есть период, остатки, контрагенты и УНП. Приложение читает и файл TXT (export), но в нём нет названий контрагентов: приложение подставит их по УНП из вашего справочника, остальные покажет как «УНП …».</p><p>Файлы загружайте как есть, открывать и пересохранять их в Excel не нужно. Если загрузить за один период и CSV, и TXT, операции не задвоятся.</p>';
 HELP_ORDER[0][1].push('Выписка Паритетбанка: какой файл скачивать');
 })()}catch(e){console.warn('5173',e)}
+/* ===== 3.1180: подотчётное лицо выбирается прямо в строке выписки; повторное «Внести» не даёт ошибку ===== */
+try{(function(){
+const N=x=>String(x||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim(),E=x=>esc(String(x==null?'':x));
+const iban=x=>(String(x.o.pur||'').toUpperCase().replace(/\s/g,'').match(/BY\d{2}[A-Z]{4}\d{4}[A-Z0-9]{16}/)||[''])[0];
+const corp=x=>/(^|[^А-ЯЁ])(БПК|КОРП\.?|КОРПОРАТИВН[А-ЯЁ]*)($|[^А-ЯЁ])/.test(String(x.o.pur||'').toUpperCase());
+const isOut=x=>x.kind==='adv'&&!x.cr&&!x.dup,isRet=x=>x.kind==='adv_ret'&&x.cr&&!x.dup;
+const self=ip=>String(ip.name||'').replace(/^\s*(ИП|индивидуальный предприниматель)\s+/i,'').trim();
+function people(ip){const S=new Set(),L=[],add=n=>{n=String(n||'').trim();if(n&&!S.has(N(n))){S.add(N(n));L.push(n)}};
+ try{(window.empNames?window.empNames(ip):[]).forEach(add)}catch(e){}(ip.staff||[]).forEach(e=>add(e.fio));finOf(ip).acc.filter(a=>a.card).forEach(a=>add(a.emp));Object.values(ip.cardWho||{}).forEach(add);add(self(ip));return L}
+/* чья карта: по номеру счёта в назначении, по фамилии в тексте, по единственной корпоративной карте */
+function guess(ip,x,P){const b=iban(x),C=finOf(ip).acc.filter(a=>a.card&&a.emp);if(b){const a=C.find(z=>String(z.num||'').replace(/\s/g,'')===b);if(a)return a.emp;if((ip.cardWho||{})[b])return ip.cardWho[b]}
+ const t=N((x.o.cp||'')+' '+(x.o.pur||'')),f=P.filter(n=>{const w=N(n).split(' ').filter(q=>q.length>2);return w.length&&w.slice(0,2).every(q=>t.includes(q.slice(0,Math.max(4,q.length-2))))});
+ if(f.length===1)return f[0];if(f.length>1)return '';
+ return corp(x)&&C.length===1&&(!b||!C[0].num)?C[0].emp:''}
+const val=x=>x.who74==='#new'?String(x.whoN74||'').trim():x.who74==='#many'?'':x.who74||'';
+function seen(){const ip=cur(),R=BNK.rows;if(!ip||!R)return;const A=new Set((ip.accObs||[]).concat(ip.accRet||[]).map(o=>o.bankKey).filter(Boolean));if(A.size)R.forEach(x=>{if(!x.dup&&!x.advPlan&&A.has(x.key)&&(x.kind==='adv'||x.kind==='adv_ret')){x.dup=true;x.dupSt=true;x.on=false;x.ask=false}})}
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(r&&o.k>0&&!/^По вашему/.test(r.note||'')&&r.kind!=='adv_ret'&&/ВОЗВРАТ[А-ЯЁ]*\s+(\S+\s+){0,3}ПОДОТЧ[ЕЁ]Т/.test(String(o.pur||'').toUpperCase())){r.kind='adv_ret';r.nc=false;r.ask=false;r.tr=false;r.split=null;r.note='Возврат неизрасходованных подотчётных денег: не доход.'}}catch(e){}return r};
+const _show=bkShow;bkShow=function(){try{seen()}catch(e){}const r=_show.apply(this,arguments);try{const ip=cur(),R=BNK.rows,root=document.getElementById('modalRoot');if(!ip||!R)return r;const P=people(ip);let need=0;
+ R.forEach((x,i)=>{const out=isOut(x);if(!out&&!isRet(x))return;const k=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');if(!k)return;
+  const st=root.querySelector('select[data-bkr="'+i+'"][data-bkf="stp"]');if(st)st.style.display='none';
+  if(x.who74===undefined)x.who74=guess(ip,x,P);const v=x.who74;if(v&&v[0]!=='#'&&!P.some(p=>N(p)===N(v)))P.push(v);if(!v&&x.on)need++;
+  const o=(a,b)=>'<option value="'+E(a)+'"'+(N(a)===N(v)?' selected':'')+'>'+E(b)+'</option>',b=iban(x);
+  k.insertAdjacentHTML('afterend','<div data-box74 style="margin-top:6px;padding:8px 10px;border:1px solid '+(v?'#2e7d32':'#D4AF37')+';border-radius:10px;background:'+(v?'#f3faf4':'#fffaf0')+'"><label style="margin:0 0 4px">'+(out?'Кому выданы деньги (подотчётное лицо)':'Кто вернул деньги (подотчётное лицо)')+'</label><select data-who74="'+i+'">'+o('','Выберите лицо')+P.map(p=>o(p,p)).join('')+o('#new','Другое лицо: впишу ФИО')+(out?o('#many','Несколько лиц: разделю сумму при внесении'):'')+'</select>'+
+   (v==='#new'?'<label>Фамилия, имя, отчество</label><input data-whon74="'+i+'" value="'+E(x.whoN74||'')+'" placeholder="Например: Иванова Анна Петровна">':'')+
+   '<div style="font-size:12.5px;color:#555;margin:4px 0 0">'+(out?'Это не расход. Сумма встанет на это лицо в «Авансовых отчётах», отдельно расчёты с контрагентом вести не нужно.'+(b?' Для остальных пополнений этой же карты лицо подставится само.':''):'Сумма уменьшит долг этого лица.')+'</div></div>')});
+ if(need){const h=root.querySelector('.sheet h2');if(h)h.insertAdjacentHTML('afterend','<div class="card" style="padding:10px;margin:8px 0;border-left:4px solid #D4AF37"><b>Выберите подотчётное лицо: строк '+need+'</b><div class="hint" style="font-size:13px;margin-top:4px">Это выдачи под отчёт и пополнения корпоративной карты. Лицо выбирается в самой строке.</div><button type="button" class="sm" data-go74 style="margin-top:6px">Перейти к строке</button></div>')}
+ }catch(e){console.warn('5174 show',e)}return r};
+const redraw=()=>{const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0,m=document.querySelector('#modalRoot .modal'),z=m?m.scrollTop:0;bkShow();const a=document.querySelector('#modalRoot .sheet'),b=document.querySelector('#modalRoot .modal');if(a)a.scrollTop=y;if(b)b.scrollTop=z};
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!BNK.rows)return;
+ if(t.dataset.who74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.who74];if(!x)return;x.who74=t.value;x.wm74=1;const b=iban(x);if(b&&x.who74&&x.who74[0]!=='#')BNK.rows.forEach(z=>{if(z!==x&&!z.wm74&&isOut(z)&&iban(z)===b)z.who74=x.who74});redraw()}
+ else if(t.dataset.whon74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.whon74];if(!x)return;const n=t.value.replace(/\s+/g,' ').trim();x.whoN74=n;if(n.split(' ').length<2)return;x.who74=n;const b=iban(x);if(b)BNK.rows.forEach(z=>{if(z!==x&&!z.wm74&&isOut(z)&&iban(z)===b)z.who74=n});setTimeout(()=>{if(BNK.rows&&document.querySelector('#modalRoot [data-act=bk-go]')){const f=document.querySelectorAll('#modalRoot [data-who74]');if(f.length)redraw()}},250)}},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go74]');if(!b)return;e.preventDefault();const s=[...document.querySelectorAll('#modalRoot [data-who74]')].find(z=>!z.value);if(s){s.scrollIntoView({block:'center'});try{s.focus({preventScroll:true})}catch(x){}}},true);
+const _go=bkGo;bkGo=function(){
+ if(!BNK.rows){const b=document.querySelector('#modalRoot [data-act=bk-go]');if(b)document.getElementById('modalRoot').innerHTML='';toast('Операции из этого файла уже обработаны. Если чего-то не хватает, загрузите выписку ещё раз: дублей не будет.',7000);return}
+ const ip=cur();try{const R=BNK.rows,W={};
+  /* ответ в окне «Кому и сколько» переносим на остальные пополнения той же карты */
+  R.forEach(x=>{const p=x.advPlan&&x.advPlan.parts,b=iban(x);if(b&&p&&p.length===1&&p[0].emp)W[b]=p[0].emp});
+  R.forEach(x=>{if(!x.on)return;let v=val(x);if(isRet(x)&&v){x.o=Object.assign({},x.o,{cp:v});return}if(!isOut(x)||x.advPlan)return;const b=iban(x);if(!v&&x.who74!=='#many'&&b)v=W[b]||'';if(!v)return;
+   const P=String(x.o.pur||'').toUpperCase();if(/ЗАРПЛАТ|ЗАРАБОТН/.test(P))return;
+   x.advPlan={kind:/КОМАНДИРОВ|СУТОЧН/.test(P)?'trip':'hoz',dest:corp(x)?'corp':'pers',listId:'',parts:[{emp:v,sum:r2(x.amt)}]};if(b){(ip.cardWho=ip.cardWho||{})[b]=v}})}catch(e){console.warn('5174 go',e)}
+ return _go.apply(this,arguments)};
+HELP_ADD['Подотчётное лицо в выписке банка']='<p>Если в выписке есть перевод на корпоративную карту или выдача под отчёт, в строке стоит вид «Выдача под отчёт (подотчётному лицу)», а под ним список «Кому выданы деньги». Выберите человека или впишите ФИО.</p><p>Если в назначении указан номер счёта карты, приложение узнаёт владельца само. Достаточно выбрать лицо один раз: на остальные пополнения этой карты оно подставится и запомнится для следующих выписок.</p><p>Выдача не расход. Сумма видна в «Авансовых отчётах» у этого лица, расходом станут покупки по чекам. Если загрузить ещё и выписку по корпоративной карте, пополнение не задвоится.</p><p>Если деньги выданы нескольким людям, выберите «Несколько лиц»: при внесении приложение предложит разделить сумму.</p>';
+HELP_ORDER[0][1].push('Подотчётное лицо в выписке банка');
+})()}catch(e){console.warn('5174',e)}
 
 </script>
 <style id="club4Css">
