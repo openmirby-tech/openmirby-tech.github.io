@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261225-5172';
+const APP_BUILD='20261225-5173';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -13717,6 +13717,7 @@ function bkParsePb(aoa){
   if(isFinite(info.open)&&isFinite(info.close)){const sd=ops.reduce((a,o)=>a+o.d,0),sk=ops.reduce((a,o)=>a+o.k,0);info.chk=Math.round((info.open-sd+sk-info.close)*100)/100}
   return {info,ops}}
 function bkParseAll(aoa,forced){
+  if(!forced&&window.bkExp73){try{const q=window.bkExp73(aoa);if(q)return q}catch(e){console.warn('5173',e)}}
   aoa=aoa.map(r=>Array.isArray(r)?r.map(bkUnwrap):r);
   if(!forced){try{const rp=bkParsePar(aoa)||bkParsePb(aoa);if(rp)return rp}catch(e){}}
   if(!forced){try{const r1=bkParse1C(aoa);if(r1)return r1}catch(e){}}
@@ -14379,7 +14380,7 @@ function finControl(ip){
     const L=F.stm.filter(s=>s.acct===a.id).sort((x,y)=>String(x.from).localeCompare(String(y.from)));
     const J=window.stmJoin67?window.stmJoin67(ip,a,L):{msg:[],told:new Set()};J.msg.forEach(x=>out.push(x));
     L.forEach(s=>{if(!J.told.has(s.id)&&s.diff!=null&&Math.abs(s.diff)>=0.01)out.push(['red',a.name+': остаток на начало выписки за '+dmy(s.from)+'–'+dmy(s.to)+' по банку '+fmt(s.open)+', по приложению на тот момент '+fmt(r2(s.open-s.diff))+' (расхождение '+fmt(s.diff)+'). Вероятно, не загружена выписка за предыдущий период или часть операций.'])});
-    const ls=L.length?L[L.length-1]:null;
+    const ls=L.length?L.reduce((x,z)=>String(z.to)>String(x.to)?z:x):null;
     if(a.type==='bank'&&ls){const age=Math.round((new Date(todayISO())-new Date(ls.to))/864e5);if(age>10)out.push(['amber',a.name+': последняя выписка загружена по '+dmy(ls.to)+', прошло дней: '+age+'. Остаток на счёте может быть устаревшим.'])}
     if(a.type==='bank'&&!L.length)out.push(['amber',a.name+': ни одной выписки не загружено, остаток указан вручную.']);
     if(a.type==='cash'){const D=finDays(ip,a,a.openDate||'0000-00-00','9999-12-31');const neg=D.rows.find(r=>r.close<-0.004);if(neg)out.push(['red',a.name+': остаток отрицательный на '+dmy(neg.date)+' ('+fmt(neg.close)+'). Не внесён приход или внесён лишний расход.'])}
@@ -47972,6 +47973,43 @@ window.acqTab72=function(ip){const C=window.acqCheck(ip),y=+C.y,O=(ip.acqOpen||[
 HELP_ADD['Где внести остаток по эквайрингу на начало года']='<p>«Документы» → «Банк» → вкладка «Эквайринг». Вверху остаток на 1 января.</p><p>Если выписка загружена, приложение само покажет январские зачисления за декабрь. Нажмите «Внести в остаток на 01.01». Если выписки нет, нажмите «Внести остаток вручную»: день оплаты и сумма, до вычета комиссии.</p>';
 HELP_ORDER[0][1].push('Где внести остаток по эквайрингу на начало года');
 })()}catch(e){console.warn('5172',e)}
+
+/* ===== 3.1179: выписка расчётного счёта Паритетбанка из интернет-банка: CSV (report) и TXT (export, строки *0*…*3*) ===== */
+try{(function(){
+const MARK='Выписка из интернет-банка',HD=['Дата операции','Номер документа','Дебет','Кредит','Контрагент','УНП контрагента','Счёт контрагента','Назначение платежа'],CUR={'933':'BYN','840':'USD','978':'EUR','643':'RUB','156':'CNY','985':'PLN'};
+const T=x=>String(x==null?'':x).replace(/[\u00a0\s]+/g,' ').trim(),un=x=>T(x).replace(/^=?"(.*)"$/,'$1'),A=x=>{const t=T(x).replace(/\s/g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(t)?+t:NaN},dm=x=>{const m=/(\d\d)\.(\d\d)\.(\d{4})/.exec(x||'');return m?m[1]+'/'+m[2]+'/'+m[3]:''},iso=x=>x.slice(6)+'-'+x.slice(3,5)+'-'+x.slice(0,2);
+function dec(buf){const u=new Uint8Array(buf);try{return new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){}
+ const sc=t=>(t.match(/[оеаинтсрОЕАИНТСР]/g)||[]).length-3*(t.match(/[Ђ-ЏђѓєѕіїљњћќўџҐґ\u2500-\u25ff]/g)||[]).length,a=new TextDecoder('windows-1251').decode(u),b=new TextDecoder('ibm866').decode(u);return sc(b)>sc(a)?b:a}
+/* CSV: в назначении и названии бывают кавычки и точки с запятой, поэтому лишние части относим к назначению */
+function csv(t){const L=t.replace(/^\ufeff/,'').split(/\r\n|\r|\n/),hi=L.findIndex(l=>/код банка;/i.test(l)&&/дебет/i.test(l)&&/дата операции/i.test(l));if(hi<0)return null;const H=L[hi].split(';').map(x=>T(x).toLowerCase()),ix=re=>H.findIndex(x=>re.test(x));
+ const c={acc:ix(/^сч[её]т/),doc:ix(/^номер/),db:ix(/дебет/),cr:ix(/кредит/),dt:ix(/^дата/),p:ix(/^назначен/),n:ix(/^наименован/),u:ix(/^унп/)};if([c.doc,c.db,c.cr,c.dt,c.p].some(x=>x<0))return null;
+ const top=L.slice(0,hi).join(' '),I={acc:(top.match(/BY\d{2}[A-Z0-9]{24}/)||[''])[0],cur:(top.match(/валюты:\s*([A-Z]{3})/)||[])[1]||'BYN'},m=/за период с\s*(\S+)\s*по\s*(\d\d\.\d\d\.\d{4})/i.exec(top);if(m){I.from=iso(dm(m[1]));I.to=iso(dm(m[2]))}
+ const o=/вход\S*\s+остаток[^:;]*:\s*(-?[\d ]+[.,]?\d*)/i.exec(top),z=/исход\S*\s+остаток[^:;]*:\s*(-?[\d ]+[.,]?\d*)/i.exec(top);I.open=o?A(o[1]):NaN;I.close=z?A(z[1]):NaN;I.client=T((L[1]||'').replace(/;/g,' '));
+ const J=[];for(let i=hi+1;i<L.length;i++){if(/^\s*итого/i.test(L[i]))break;if(!L[i].trim())continue;if(/^[A-Z0-9]{8,11};/.test(L[i]))J.push(L[i]);else if(J.length)J[J.length-1]+=' '+L[i]}
+ const S=J.map(l=>l.split(';')),n=Math.min(...S.map(r=>r.length)),tail=n-c.p-1;
+ return {I,ops:S.map(r=>{if(r.length>n)r=r.slice(0,c.p).concat([r.slice(c.p,r.length-tail).join(';')],r.slice(r.length-tail));const g=k=>c[k]>=0?un(r[c[k]]):'';return {dt:dm(g('dt')),doc:g('doc'),d:A(g('db'))||0,k:A(g('cr'))||0,cp:g('n'),unp:g('u'),acc:g('acc'),pur:g('p')}}).filter(x=>x.dt&&(x.d||x.k))}}
+/* TXT: *0* входящий остаток, *1* операция, *2* исходящий; 1 это дебет, 4 это кредит. Названия контрагента в этом файле нет */
+function txt(t){const L=t.replace(/^\ufeff/,'').split(/\r\n|\r|\n/).filter(x=>x.trim());if(!/^\*0\*\d{6}\*BY\d{2}/.test(L[0]||''))return null;const J=[];L.forEach(l=>{if(/^\*[0-3]\*/.test(l))J.push(l);else if(J.length)J[J.length-1]+=' '+l});
+ const d6=x=>x.slice(4,6)+'/'+x.slice(2,4)+'/20'+x.slice(0,2),I={cur:'BYN',open:NaN,close:NaN},ops=[];let ip=null;try{ip=cur()}catch(e){}const own=ip&&String(ip.unp||'').trim(),bk=a=>{try{const b=bankByIban(a);return b?b.bank:''}catch(e){return ''}};
+ J.forEach(l=>{const f=l.replace(/\*\s*$/,'').split('*');if(f[1]==='0'){I.acc=I.acc||f[3];I.cur=CUR[f[4]]||'BYN';if(isNaN(I.open))I.open=(f[5]==='1'?-1:1)*A(f[6])||0;if(!I.from)I.from=iso(d6(f[2]))}
+  else if(f[1]==='2')I.close=(f[5]==='1'?-1:1)*A(f[6])||0;
+  else if(f[1]==='1'){const s=A(f[16])||0,cr=f[15]==='4',unp=/^\d{9}$/.test(f[13])?f[13]:'',a=f[6]||'';let cp='';if(unp&&unp===own)cp=ip.name;else if(unp&&ip){const q=(ip.cpty||[]).find(z=>String(z.unp||'')===unp);if(q)cp=q.name}if(!cp&&f[5]===a.slice(4,8)+'BY2X'&&/^BY\d{2}[A-Z]{4}8/.test(a))cp=bk(a)||'Банк';if(!cp&&unp)cp='УНП '+unp;
+   ops.push({dt:d6(f[2]),doc:f[12],d:cr?0:s,k:cr?s:0,cp,unp,acc:a,pur:f.slice(19).join('*').trim()})}});
+ if(!ops.length)return null;return {I,ops}}
+const pack=q=>[[MARK,JSON.stringify(q.I)],HD].concat(q.ops.map(o=>[o.dt,o.doc,o.d||'',o.k||'',o.cp,o.unp,o.acc,o.pur]));
+window.bkText73=buf=>{const t=dec(buf),q=/^\*0\*/.test(t.replace(/^\ufeff/,''))?txt(t):/Выписка по сч[её]ту/i.test(t.slice(0,300))?csv(t):null;return q&&q.ops.length?pack(q):null};
+window.bkExp73=function(a){if(!a||!a[0]||a[0][0]!==MARK)return null;const J=JSON.parse(a[0][1]),info=Object.assign({src:'exp73'},J);['open','close'].forEach(k=>{if(typeof info[k]!=='number')info[k]=NaN});const seen={},ops=a.slice(2).map((r,i)=>{const o={n:i+1,dt:r[0],doc:T(r[1])||'н'+(i+1),d:+r[2]||0,k:+r[3]||0,cp:T(r[4]),unp:T(r[5]),acc:T(r[6]),pur:T(r[7])},q=[o.doc,o.dt,o.d,o.k].join('|');seen[q]=(seen[q]||0)+1;if(seen[q]>1)o.doc+='~'+seen[q];return o}).sort((x,y)=>bkDate(x.dt).localeCompare(bkDate(y.dt)));
+ const D=ops.map(o=>bkDate(o.dt));if(!info.from||info.from>D[0])info.from=D[0];if(!info.to||info.to<D[D.length-1])info.to=D[D.length-1];
+ if(isFinite(info.open)&&isFinite(info.close))info.chk=r2(info.open+ops.reduce((s,o)=>s+o.k-o.d,0)-info.close);return {info,ops}};
+const _ff=ffAoa;ffAoa=async function(file){if(/\.(csv|txt)$/i.test(file&&file.name||'')){try{const r=window.bkText73(await file.arrayBuffer());if(r)return r}catch(e){console.warn('5173 ff',e)}}return _ff.apply(this,arguments)};
+const _cs=bkCsvAoa;bkCsvAoa=function(buf){try{const r=window.bkText73(buf);if(r)return r}catch(e){}return _cs.apply(this,arguments)};
+/* перевод самому себе между счетами */
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(r&&/В РАМКАХ ОДНОГО\s+(ИНДИВИДУАЛЬН|ИП|КЛИЕНТ|ЮРИДИЧ)|МЕЖДУ СВОИМИ СЧЕТАМИ|НА СОБСТВЕННЫЙ СЧ[ЕЁ]Т/.test(String(o.pur||'').toUpperCase())&&!/^По вашему/.test(r.note||'')){r.kind='own_tr';r.nc=false;r.ask=false;r.split=null;r.tr=false;r.note='Перевод между своими счетами: не доход и не расход.'}
+ /* плата банку за карту или счёт, даже если в тексте есть «корпоративная карта» и ФИО владельца */
+ else if(r&&!(+o.k>0)&&r.kind!=='exp'&&!/^По вашему/.test(r.note||'')&&/^(OTHR|[A-Z]{4})?\s*\d*[,\s]*(Б\/Н\s*[\d.-]*[,\s]*)?(КОМИССИ|ПЛАТА ЗА|ВОЗНАГРАЖДЕНИЕ БАНК|АБОНЕНТСКАЯ ПЛАТА)/.test(String(o.pur||'').toUpperCase())&&(/БАНК/i.test(o.cp||'')||/БАНКОВСК/i.test(o.pur||''))){Object.keys(r).forEach(k=>{if(/^adv|emp|plan/i.test(k))delete r[k]});r.kind='exp';r.nc=false;r.ask=false;r.note='Услуги банка: расход сразу попадёт в книгу, акт не нужен.'}}catch(e){}return r};
+HELP_ADD['Выписка Паритетбанка: какой файл скачивать']='<p>Выписку расчётного счёта из eParitet скачивайте в формате CSV: в нём есть период, остатки, контрагенты и УНП. Приложение читает и файл TXT (export), но в нём нет названий контрагентов: приложение подставит их по УНП из вашего справочника, остальные покажет как «УНП …».</p><p>Файлы загружайте как есть, открывать и пересохранять их в Excel не нужно. Если загрузить за один период и CSV, и TXT, операции не задвоятся.</p>';
+HELP_ORDER[0][1].push('Выписка Паритетбанка: какой файл скачивать');
+})()}catch(e){console.warn('5173',e)}
 
 </script>
 <style id="club4Css">
