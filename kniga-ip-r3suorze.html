@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261224-5168';
+const APP_BUILD='20261224-5170';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -8906,6 +8906,7 @@ function docPairTxt(o){
   return pay+'\n'+(o._cl?'Закрыто: '+docTxt(o._cl):'Закрывающего документа нет');
 }
 function docNote(o){
+  if(o.k35)return 'Выручка уже учтена по кассе (отчёт № 35 за '+dmy(o.k35.d)+'). Документ не нужен.';
   if(!o.nc)return '';
   if(o.pending&&!o.cd)return (o.kind==='inc_other'?'Оплата получена, акта или накладной нет. Внесите закрывающий документ.':'Оплачено, закрывающего документа нет. Внесите документ.');
   if(o.pending&&o.cd)return 'Оплата есть. Закрывающий документ ('+docTxt(o._cl)+') оформлен позже: признание с '+dmy(o.cd)+'.';
@@ -15720,7 +15721,7 @@ function skkoRun(list){
     rows.forEach(x=>{const key='skko|'+x.serial+'|'+(x.grp?x.grp+'|':'')+x.date,gid=[x.grp,x.serial?'КО '+x.serial:''].filter(Boolean).join(' · ')||'Выручка';
       const m=M[key]||(M[key]={key,gid,date:x.date,serial:x.serial,grp:x.grp,adr:x.adr,fz:x.fz,mdl:x.mdl,sum:0,cash:0,card:0,other:0,ret:0,chk:0,adv:0,ann:0,retN:0});
       ['sum','cash','card','other','ret','chk','adv','ann','retN'].forEach(k=>m[k]=r2(m[k]+(x[k]||0)))});
-    const days=Object.values(M).filter(x=>x.sum!==0);
+    const days=Object.values(M).filter(x=>x.sum!==0||x.ret||x.ann||x.cash||x.card||x.other);const RT=window.skkoRet69?window.skkoRet69(ip,days):[];
     if(!days.length){toast('В отчёте нет выручки');return}
     const tot=r2(days.reduce((a,x)=>a+x.sum,0)),ret=r2(Object.values(M).reduce((a,x)=>a+x.ret,0));
     const yrs=[...new Set(days.map(x=>x.date.slice(0,4)))],yr=yrs.length===1?+yrs[0]:0;
@@ -15736,11 +15737,12 @@ function skkoRun(list){
     const head='<div style="font-size:15px;font-weight:700;margin-bottom:6px">Дней с выручкой: '+days.length+'. Выручка по отчёту: '+fmt(tot)+' руб.</div>'
       +pn('Для каждого дня программа составит приходный кассовый ордер на наличную выручку и отчёт о розничных продажах. Здесь выберите, в какую книгу попадут суммы выручки.')
       +(gbOnly?pn('<b>У вас количественный учёт товаров.</b> Выручка от продажи товаров берётся из книги товаров по каждому товару, поэтому торговую часть отсюда вносить не нужно, иначе она задвоится. Здесь вносите только услуги.'):'')
-      +(ret?pn('Сумма по чекам возврата в отчёте: '+fmt(ret)+' руб. Проверьте, учтены ли возвраты в выручке.'):'')+(yw?pn(yw.replace(/^<br>/,'')):'')
+      +(window.skkoRetHead69?window.skkoRetHead69(RT,days):'')+(yw?pn(yw.replace(/^<br>/,'')):'')
       +pn(G.length>1?'В отчёте несколько частей (КО, секции, листы). Для каждой выберите свою книгу.':'')
       +(bothT?pn('У вас два режима. Выберите книгу, а при необходимости разделите выручку: укажите, какая доля идёт на единый налог, остаток попадёт в книгу доходов и расходов.'):'')
       +'<div style="font-size:12.5px;line-height:1.4;color:#5b4a1f;margin:4px 0">Повторная загрузка того же отчёта заменяет записи, дублей не будет. Если в кассе вместе торговля и услуги, разделите выручку заранее: по секциям, отдельными листами или файлами.</div>';
-    miniForm('Отчёт СККО № 35: куда внести выручку',G.reduce((A,g,i)=>{A.push({n:'g'+i,l:(i===0?head:'')+'<div style="margin-top:10px;font-size:14px"><b>'+esc(g.id)+'</b>: дней '+g.n+', '+fmt(g.sum)+' руб.</div>',v:auto(g.id),opts});if(bothT)A.push({n:'p'+i,l:'<span style="font-size:12.5px">Доля на единый налог, % (заполните, только если выбрали «Разделить»)</span>',d:1,v:''});return A},[]),o=>{
+    miniForm('Отчёт СККО № 35: куда внести выручку',G.reduce((A,g,i)=>{A.push({n:'g'+i,l:(i===0?head:'')+'<div style="margin-top:10px;font-size:14px"><b>'+esc(g.id)+'</b>: дней '+g.n+', '+fmt(g.sum)+' руб.</div>',v:auto(g.id),opts});if(bothT)A.push({n:'p'+i,l:'<span style="font-size:12.5px">Доля на единый налог, % (заполните, только если выбрали «Разделить»)</span>',d:1,v:''});return A},[]).concat(RT.map((t,i)=>({n:'rt'+i,l:t.l,v:t.v,opts:t.opts}))),o=>{
+      if(window.skkoRetApply69&&!window.skkoRetApply69(ip,RT,o))return false;
       const ch=G.map((g,i)=>o['g'+i]);
       if(ch.includes('sum')&&!sbActive(ip)){
         if(!confirm('Суммовой учёт товаров у вас не включён. Включить его в видах деятельности (торговля, суммовой учёт)? Без этого выручка не попадёт в книгу доходов и расходов.'))return false;
@@ -15752,15 +15754,16 @@ function skkoRun(list){
       days.forEach(x=>{const gi=G.findIndex(g=>g.id===x.gid),c=ch[gi];
         try{retRepPut(ip,x,c)}catch(e){console.warn('retRep',e)}
         ip.ops=ip.ops.filter(e=>e.skko!==x.key&&e.skko!==x.key+'|vv');ip.sumBook=ip.sumBook.filter(e=>e.skko!==x.key);
-        const desc=(t)=>(x.grp?x.grp+', ':'')+t+(x.cash||x.card?' (нал. '+fmt(x.cash)+', безнал. '+fmt(x.card)+(x.other?', иное '+fmt(x.other):'')+')':'');
-        const addVv=(sm,key)=>{if(!(sm>0))return;const id=uid();ip.ops.push({id,kind:'inc',date:x.date,cur:'BYN',sumCur:sm,rate:1,scale:1,sum:sm,text:desc('Выручка по отчёту СККО, учётный номер КО '+(x.serial||'—')),party:'Покупатели',docType:'Z-отчёт',docNo:'',docDate:x.date,skko:key,reg:taxSysOf(ip)==='both'?'single':undefined});(ip.vvInc=ip.vvInc||{})[id]=1;nO++;tO=r2(tO+sm)};
-        const addOps=(sm)=>{if(!(sm>0))return;ip.ops.push({id:uid(),kind:'inc',date:x.date,cur:'BYN',sumCur:sm,rate:1,scale:1,sum:sm,text:desc('Выручка по отчёту СККО № 35, учётный номер КО '+(x.serial||'—')),party:'Покупатели',docType:'Z-отчёт',docNo:'',docDate:x.date,skko:x.key});nO++;tO=r2(tO+sm)};
-        const addSum=(sm)=>{if(!(sm>0))return;ip.sumBook.push({id:uid(),kind:'sale',date:x.date,sum:sm,doc:desc('Отчёт СККО № 35, учётный номер КО '+(x.serial||'—')),skko:x.key});nS++;tS=r2(tS+sm)};
+        const desc=(t)=>(x.grp?x.grp+', ':'')+t+(x.cash||x.card?' (нал. '+fmt(x.cash)+', безнал. '+fmt(x.card)+(x.other?', иное '+fmt(x.other):'')+')':'')+(x.rtx?'. '+x.rtx:'');
+        const addVv=(sm,key)=>{if(!sm)return;const id=uid();ip.ops.push({id,kind:'inc',date:x.date,cur:'BYN',sumCur:sm,rate:1,scale:1,sum:sm,text:desc('Выручка по отчёту СККО, учётный номер КО '+(x.serial||'—')),party:'Покупатели',docType:'Z-отчёт',docNo:'',docDate:x.date,skko:key,reg:taxSysOf(ip)==='both'?'single':undefined});(ip.vvInc=ip.vvInc||{})[id]=1;nO++;tO=r2(tO+sm)};
+        const addOps=(sm)=>{if(!sm)return;ip.ops.push({id:uid(),kind:'inc',date:x.date,cur:'BYN',sumCur:sm,rate:1,scale:1,sum:sm,text:desc('Выручка по отчёту СККО № 35, учётный номер КО '+(x.serial||'—')),party:'Покупатели',docType:'Z-отчёт',docNo:'',docDate:x.date,skko:x.key});nO++;tO=r2(tO+sm)};
+        const addSum=(sm)=>{if(!sm)return;ip.sumBook.push({id:uid(),kind:'sale',date:x.date,sum:sm,doc:desc('Отчёт СККО № 35, учётный номер КО '+(x.serial||'—')),skko:x.key});nS++;tS=r2(tS+sm)};
         if(c==='vv')addVv(x.sum,x.key);
         else if(c==='sum')addSum(x.sum);
         else if(c==='ops')addOps(x.sum);
         else if(c==='split'){const pc=Math.min(100,Math.max(0,num(o['p'+gi])||0)),a1=r2(x.sum*pc/100);addVv(a1,x.key+'|vv');(sbActive(ip)&&/торг|товар/i.test(x.grp||'')?addSum:addOps)(r2(x.sum-a1))}});
-      setTimeout(()=>toast('Составлены отчёты о розничных продажах за каждый день: «Касса» → «Отчёты о розничных продажах». '+(nS?'В книгу суммового учёта: '+fmt(tS)+' руб. (в книгу доходов и расходов уйдёт в конце квартала). ':'')+(nO?'Выручка внесена в книги: '+fmt(tO)+' руб., записей '+nO+'.':''),8000),100);
+      const A35=window.acq35Sync?window.acq35Sync(ip):null;setTimeout(()=>{try{window.acqWarn70&&window.acqWarn70(ip,0)}catch(e){}},700);
+      setTimeout(()=>toast('Составлены отчёты о розничных продажах за каждый день: «Касса» → «Отчёты о розничных продажах». '+(A35?A35.txt:'')+(nS?'В книгу суммового учёта: '+fmt(tS)+' руб. (в книгу доходов и расходов уйдёт в конце квартала). ':'')+(nO?'Выручка внесена в книги: '+fmt(tO)+' руб., записей '+nO+'.':''),8000),100);
     });
   }catch(e){toast('Не удалось прочитать файл')}
 }
@@ -46323,11 +46326,15 @@ HELP_ORDER.forEach(g=>{if(!Array.isArray(g[1]))return;const i=g[1].indexOf('Фо
 
   /* ----- отчёты о розничных продажах ----- */
   const BK={skip:'в книги пока не внесена',split:'книга валовой выручки и книга доходов и расходов (разделена)',vv:'книга валовой выручки (единый налог)',sum:'книга суммового учёта, графа 9 (в книгу доходов и расходов уйдёт в конце квартала)',ops:'книга доходов и расходов, графа 4'};
-  window.retRepDel=function(ip,key){ip.retRep=(ip.retRep||[]).filter(r=>r.key!==key);ip.prn=(ip.prn||[]).filter(q=>!(q.type==='pko'&&q.retKey===key))};
+  window.retRepDel=function(ip,key){ip.retRep=(ip.retRep||[]).filter(r=>r.key!==key);ip.prn=(ip.prn||[]).filter(q=>!((q.type==='pko'||q.type==='rko')&&q.retKey===key));try{window.acq35Sync&&window.acq35Sync(ip)}catch(e){}};
+  /* наличными вернули больше, чем приняли за день: расходный ордер на разницу */
+  function retRko(ip,r,cs){let q=ip.prn.find(z=>z.type==='rko'&&z.retKey===r.key);if(!(cs<0)){if(q)ip.prn=ip.prn.filter(z=>z!==q);return}
+    const a=cashAcc(ip,true),v={from:'Покупатель (возврат по чеку)',basisDoc:'Возврат денег покупателю за '+dmy(r.date)+', отчёт о розничных продажах № '+r.no+' (отчёт № 35)',sum:String(-cs).replace('.',',')};
+    if(!q)ip.prn.push({id:uid(),type:'rko',date:r.date,no:prnNo(ip,'rko',r.date),cashId:a.id,retKey:r.key,v,rows:[{}]});else{q.date=r.date;q.v=Object.assign({},q.v,v)}}
   window.retRepPut=function(ip,x,c){ip.retRep=ip.retRep||[];const y=x.date.slice(0,4);let r=ip.retRep.find(q=>q.key===x.key);
     if(!r){const mx=ip.retRep.filter(q=>q.date.slice(0,4)===y).reduce((m,q)=>Math.max(m,+q.no||0),0);r={id:uid(),key:x.key,no:mx+1};ip.retRep.push(r)}
-    Object.assign(r,{date:x.date,serial:x.serial||'',grp:x.grp||'',adr:x.adr||'',fz:x.fz||'',mdl:x.mdl||'',sum:x.sum,cash:x.cash,card:x.card,other:x.other,ret:x.ret,chk:x.chk||0,adv:x.adv||0,ann:x.ann||0,retN:x.retN||0,book:c});retPko(ip,r)};
-  window.retPko=function(ip,r){ip.prn=ip.prn||[];const cs=r2(r.cash||0);let p=ip.prn.find(q=>q.type==='pko'&&q.retKey===r.key);
+    Object.assign(r,{date:x.date,serial:x.serial||'',grp:x.grp||'',adr:x.adr||'',fz:x.fz||'',mdl:x.mdl||'',sum:x.sum,cash:x.cash,card:x.card,other:x.other,ret:x.ret,chk:x.chk||0,adv:x.adv||0,ann:x.ann||0,retN:x.retN||0,cash0:x.cash0,card0:x.card0,rc:x.rc||0,rk:x.rk||0,book:c});retPko(ip,r)};
+  window.retPko=function(ip,r){ip.prn=ip.prn||[];const cs=r2(r.cash||0);retRko(ip,r,cs);let p=ip.prn.find(q=>q.type==='pko'&&q.retKey===r.key);
     if(!(cs>0)){if(p)ip.prn=ip.prn.filter(q=>q!==p);r.pko='';return}
     const a=cashAcc(ip,true);if(!a.auto)a.auto=true;
     const v={from:'Выручка от розничной торговли'+(r.serial?' (КО '+r.serial+')':''),basisDoc:'Выручка за '+dmy(r.date)+' наличными, отчёт о розничных продажах № '+r.no+' (отчёт № 35)',sum:String(cs).replace('.',','),vatNote:'без НДС'};
@@ -46341,8 +46348,8 @@ HELP_ORDER.forEach(g=>{if(!Array.isArray(g[1]))return;const i=g[1].indexOf('Фо
     return `<div class="rrp"><div class="rrh"><div class="rrn">${nm}</div><div class="rrl"></div><div class="rrc">(наименование, УНП ${E(ip.unp||'')})</div></div>
     <div class="rrt">ОТЧЁТ О РОЗНИЧНЫХ ПРОДАЖАХ</div><div class="rrs">№ ${E(r.no)} за ${dmy(r.date)}</div>
     <div class="rri"><div><span>Реализовано:</span> ${kind}</div><div><span>Кассовое оборудование:</span> учётный номер ${E(r.serial||'—')}${r.mdl?', '+E(r.mdl):''}${r.fz&&!/^0+$/.test(r.fz)?', заводской № '+E(r.fz):''}</div>${r.adr?`<div><span>Место установки:</span> ${E(r.adr)}</div>`:''}${r.grp?`<div><span>Секция, вид деятельности:</span> ${E(r.grp)}</div>`:''}</div>
-    <table class="rrtb"><thead><tr><th>Показатель</th><th style="width:34%">Сумма, руб.</th></tr></thead><tbody>${row('Выручка за день',r.sum,'rrtt')}${row('в том числе: наличными',r.cash,'rrsb')}${row('безналичными (платёжные карты и др.)',r.card,'rrsb')}${row('другими способами оплаты',r.other,'rrsb')}<tr><td>Количество платёжных документов (чеков)</td><td class="n">${r.chk||0}</td></tr>${r.ret||r.retN?`<tr><td>Возвраты (чеков: ${r.retN||0})</td><td class="n">${m(r.ret)}</td></tr>`:''}${r.ann?`<tr><td>Аннулирования</td><td class="n">${m(r.ann)}</td></tr>`:''}</tbody></table>
-    <div class="rrw"><b>Выручка прописью:</b> ${E(sumWords(r.sum))}</div>
+    <table class="rrtb"><thead><tr><th>Показатель</th><th style="width:34%">Сумма, руб.</th></tr></thead><tbody>${r.rc||r.rk?row('Принято от покупателей по чекам',r2((r.cash0||0)+(r.card0||0)+(r.other||0)))+row('Возвращено и аннулировано'+(r.rc&&r.rk?' (наличными '+fmt(r.rc)+', на карту '+fmt(r.rk)+')':r.rc?' (наличными)':' (на карту)'),r2(r.rc+r.rk)):''}${row(r.rc||r.rk?'Выручка за день за вычетом возвратов':'Выручка за день',r.sum,'rrtt')}${row('в том числе: наличными',r.cash,'rrsb')}${row('безналичными (платёжные карты и др.)',r.card,'rrsb')}${row('другими способами оплаты',r.other,'rrsb')}<tr><td>Количество платёжных документов (чеков)</td><td class="n">${r.chk||0}</td></tr>${(r.ret||r.retN)&&!(r.rc||r.rk)?`<tr><td>Возвраты (чеков: ${r.retN||0})</td><td class="n">${m(r.ret)}</td></tr>`:''}${r.ann?`<tr><td>Аннулирования</td><td class="n">${m(r.ann)}</td></tr>`:''}</tbody></table>
+    <div class="rrw"><b>Выручка прописью:</b> ${(r.sum<0?'минус ':'')+E(sumWords(Math.abs(r.sum)))}</div>
     <div class="rrf">Основание: отчёт № 35 «Выручка в разрезе КО (детализация по датам)».${r.cash>0&&pk?' Наличная выручка '+m(r.cash)+' руб. оприходована приходным кассовым ордером № '+E(pk)+'.':''}</div>
     <div class="rrg"><div><div class="rrl"></div><div class="rrc">(должность)</div></div><div><div class="rrl"></div><div class="rrc">(подпись)</div></div><div><div class="rrn" style="text-align:center">${E(ipFio(ip))}</div><div class="rrl"></div><div class="rrc">(инициалы, фамилия)</div></div></div></div>`};
   const css='<style>.rrp{box-sizing:border-box;height:136mm;padding:7mm 6mm;border-bottom:1px dashed #666;font-family:"Times New Roman",serif;color:#000}.rrpg{page-break-after:always}.rrpg:last-child{page-break-after:auto}.rrpg .rrp:last-child{border-bottom:0}.rrn{font-size:11pt;font-weight:bold}.rrl{border-bottom:1px solid #000;height:12px}.rrc{font-size:8pt;text-align:center;color:#333;margin-top:1px}.rrt{text-align:center;font-weight:bold;font-size:14pt;letter-spacing:.5px;margin-top:10px}.rrs{text-align:center;font-size:11.5pt;margin:2px 0 8px}.rri{font-size:10pt;line-height:1.45;margin-bottom:6px}.rri span{font-weight:bold}.rrtb{width:100%;border-collapse:collapse;font-size:10.5pt}.rrtb th,.rrtb td{border:1px solid #000;padding:3px 7px}.rrtb th{background:#e9e9e9;font-size:10pt}.rrtb .n{text-align:right}.rrtb .tot td{font-weight:bold;background:#f4f4f4}.rrtb .sub td:first-child{padding-left:22px}.rrw{font-size:10.5pt;margin:7px 0 3px}.rrf{font-size:9pt;color:#222;margin-bottom:10px}.rrg{display:grid;grid-template-columns:1.1fr 1fr 1.3fr;gap:14px;align-items:end;margin-top:14px}</style>';
@@ -46398,7 +46405,7 @@ HELP_ORDER.forEach(g=>{if(!Array.isArray(g[1]))return;const i=g[1].indexOf('Фо
     h+=`<div class="noprint" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px">${L.map(r=>{const pk=(ip.prn||[]).find(q=>q.id===r.pko);
       return `<div data-rrx="r" data-id="${r.id}" style="cursor:pointer;border:1px solid #e3c96a;border-top:5px solid ${r.cash>0?'#2e7d32':'#5b7fa6'};border-radius:12px;padding:10px 12px;background:#fffdf5"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:15px">№ ${E(r.no)} от ${dmy(r.date)}</b><span style="font-size:12px;color:#777">${wd(r.date)}</span></div>
         <div style="font-size:22px;font-weight:700;margin:4px 0">${fmt(r.sum)} <span style="font-size:13px;font-weight:400">руб.</span></div>
-        <div style="font-size:13px;line-height:1.5">наличными: <b style="color:#2e7d32">${fmt(r.cash)}</b><br>безналичными и иными: <b style="color:#5b7fa6">${fmt(r.card+r.other)}</b><br>чеков: ${r.chk||0}${r.ret?' · возвраты: '+fmt(r.ret):''}</div>
+        <div style="font-size:13px;line-height:1.5">наличными: <b style="color:#2e7d32">${fmt(r.cash)}</b><br>безналичными и иными: <b style="color:#5b7fa6">${fmt(r.card+r.other)}</b><br>чеков: ${r.chk||0}${r.rc||r.rk?'<br><span style="color:#8a5a00">возврат '+fmt(r2(r.rc+r.rk))+' уже вычтен: '+(r.rc?'наличными '+fmt(r.rc):'')+(r.rc&&r.rk?', ':'')+(r.rk?'на карту '+fmt(r.rk):'')+'</span>':r.ret?' · возвраты: '+fmt(r.ret):''}${window.retOld69&&window.retOld69(r)?'<br><b style="color:#a30400">Возврат не вычтен из наличных или карт. Загрузите отчёт № 35 ещё раз.</b>':''}</div>
         <div style="margin:6px 0"><span style="font-size:11.5px;padding:2px 8px;border-radius:10px;background:#f3e6b5">${BKN[r.book]||'учтена'}</span>${pk?` <span style="font-size:11.5px;padding:2px 8px;border-radius:10px;background:#dff0e0">ПКО № ${E(pk.no)}</span>`:' <span style="font-size:11.5px;padding:2px 8px;border-radius:10px;background:#eee">без ПКО</span>'}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap"><button class="sm" data-rrx="r" data-id="${r.id}">Отчёт</button>${pk?`<button class="sm ghost" data-rrx="k" data-id="${pk.id}">ПКО</button>`:''}</div></div>`}).join('')}</div>`;
     return h};
@@ -47764,6 +47771,127 @@ const _go=bkGo;bkGo=function(){const ip=cur(),R=BNK.rows||[],Q=[];try{R.forEach(
 HELP_ADD['Комиссия банка по эквайрингу в выписке']='<p>Банк присылает деньги за оплаты картой уже без своей комиссии. Если в назначении платежа написано, например, «на общую сумму 496.00, комиссия 14.88», приложение делит зачисление само: 496,00 записывает поступлением от покупателей, а 14,88 расходом «Комиссия банка по эквайрингу».</p><p>Проверка простая: полная сумма минус комиссия должна быть равна зачислению. Если не сходится, приложение ничего не делит.</p><p>Если выписка уже загружена и комиссии в ней не учтены, удалять её не нужно. Загрузите тот же файл ещё раз и нажмите «Внести»: прежние записи обновятся, дублей не будет. Записи, к которым уже есть акт, приложение не меняет и покажет отдельным списком.</p><p>При нормативе расходов 20% или 30% комиссия отдельным расходом не учитывается.</p>';
 HELP_ORDER[0][1].push('Комиссия банка по эквайрингу в выписке');
 })()}catch(e){console.warn('5168',e)}
+
+/* ===== 3.1175: возвраты и аннулирования в отчёте № 35; оплаты картой из кассы и зачисления по эквайрингу не считаются дважды ===== */
+try{(function(){
+const eq=(a,b)=>Math.abs((+a||0)-(+b||0))<0.005,pl=(n,a,b,c)=>{const q=n%10,h=n%100;return q===1&&h!==11?a:q>1&&q<5&&(h<12||h>14)?b:c},pay=x=>r2((x.cash||0)+(x.card||0)+(x.other||0));
+const dOf=t=>{const L=[];String(t||'').replace(/(\d{2})[.\/](\d{2})[.\/](\d{4})/g,(m,a,b,c)=>{L.push(c+'-'+b+'-'+a)});return L};
+/* зачисления по эквайрингу: операции из выписки, где в назначении есть дата отчёта терминала */
+function acqOps(ip){return (ip.ops||[]).filter(o=>o.bankKey&&(o.kind==='inc'||o.k35)&&!o.derived&&(!o.cur||o.cur==='BYN')&&isAcqOp(o)).map(o=>({o,d:o.k35m?[o.k35m]:dOf(o.text).filter(d=>d<=o.date&&dAdd(d,8)>=o.date)}))}
+window.acqOps70=acqOps;
+const bankDay=(L,d)=>{const X=L.filter(q=>q.d.includes(d));return X.length?r2(X.reduce((a,q)=>a+(+q.o.sum||0),0)):null};
+/* дни, где чеками пробито больше, чем выручка: разница и есть возврат. Способ возврата: по выписке, если она загружена */
+window.skkoRet69=function(ip,days){const out=[],B=acqOps(ip),one=d=>days.filter(x=>x.date===d).length===1;
+ days.forEach(x=>{const cor=r2((x.ret||0)+(x.ann||0)),df=r2(pay(x)-x.sum),was=(ip.retRep||[]).find(r=>r.key===x.key&&(r.rc||r.rk));let t=null;
+  if(df>0.004)t={x,amt:df,sub:0,odd:!(eq(df,x.ret)||eq(df,x.ann)||eq(df,cor))};
+  else if(cor>0.004)t={x,amt:cor,sub:1};
+  else if(df<-0.004)t={x,amt:0,sub:0,odd:1,neg:1};
+  if(!t)return;
+  if(t.neg){t.l='<div style="color:#a30400"><b>'+dmy(x.date)+'</b>: выручка '+fmt(x.sum)+' больше суммы оплат '+fmt(pay(x))+'. Сверьте с Z-отчётом.</div>';t.v='n';t.opts=[['n','Внести как в отчёте']];out.push(t);return}
+  let v='',why='';const g=one(x.date)&&x.card>0?bankDay(B,x.date):null;
+  if(g!=null){const k=r2(x.card-g);if(k>-0.005&&k<=t.amt+0.004){t.k=Math.max(0,k);v=t.k<0.005?'c':eq(t.k,t.amt)?'k':'m';why=t.k<0.005?'Банк зачислил за этот день все '+fmt(g)+' по картам, значит на карту не возвращали: деньги вернули наличными.':'Банк зачислил за этот день '+fmt(g)+' вместо '+fmt(x.card)+': на карту вернули '+fmt(t.k)+'.'}}
+  if(!v&&was)v=was.rc&&was.rk?'':was.rc?'c':'k';
+  if(!v&&!t.sub){if(x.cash<0.005)v='k';else if(x.card<0.005)v='c'}
+  t.v=v;t.opts=(v?[]:[['','Выберите, как вернули деньги']]).concat([['c','Вернули наличными из кассы: '+fmt(t.amt)],['k','Вернули на карту: '+fmt(t.amt)]]);if(t.k>0.004&&t.k<t.amt-0.004)t.opts.push(['m','Наличными '+fmt(r2(t.amt-t.k))+', на карту '+fmt(t.k)]);
+  if(t.sub)t.opts.push(['n','Суммы в отчёте уже за вычетом возврата, ничего не вычитать']);
+  t.l='<div style="margin-top:12px;font-size:14px;line-height:1.45;font-weight:400"><b>'+dmy(x.date)+': '+(x.ann&&!x.ret?'аннулирование':x.ann?'возврат и аннулирование':x.ret?'возврат':'расхождение')+' на '+fmt(t.amt)+'</b><br>Пробито чеками: '+fmt(pay(x))+' (наличными '+fmt(x.cash)+', картами '+fmt(x.card)+(x.other?', иное '+fmt(x.other):'')+').<br>'+(t.sub?'Выручка в отчёте '+fmt(x.sum)+': возврат в ней не вычтен. Проверьте по Z-отчёту.':'Выручка за день: <b>'+fmt(x.sum)+'</b>, возврат уже вычтен.')+(why?'<br>'+why:'')+(t.odd?'<br><b style="color:#a30400">Разница не совпадает с графами возврата и аннулирования. Сверьте с Z-отчётом.</b>':'')+'</div>';
+  out.push(t)});return out};
+window.skkoRetHead69=function(RT,days){const L=RT.filter(t=>t.amt>0);if(!L.length)return '';const s=r2(L.reduce((a,t)=>a+t.amt,0));
+ return '<div style="font-size:13.5px;line-height:1.45;margin:6px 0;font-weight:400;padding:8px 10px;border-left:4px solid #D4AF37;background:#fffaf0;color:#333"><b>Возвраты и аннулирования: '+L.length+' '+pl(L.length,'день','дня','дней')+' на '+fmt(s)+' руб.</b><br>В книгу пойдёт выручка за вычетом возвратов. Ниже по каждому такому дню указано, как вернули деньги: от этого зависят приходный ордер и сверка с банком.</div>'};
+window.skkoRetApply69=function(ip,RT,o){for(let i=0;i<RT.length;i++)if(!o['rt'+i]){toast('Укажите, как вернули деньги за '+dmy(RT[i].x.date),4500);const e=document.querySelector('#mf [name="rt'+i+'"]');if(e){e.scrollIntoView({block:'center'});e.focus()}return false}
+ RT.forEach((t,i)=>{const x=t.x,v=o['rt'+i];if(v==='n'||!t.amt)return;x.cash0=x.cash;x.card0=x.card;x.rc=v==='c'?t.amt:v==='m'?r2(t.amt-t.k):0;x.rk=v==='k'?t.amt:v==='m'?t.k:0;x.cash=r2(x.cash-x.rc);x.card=r2(x.card-x.rk);if(t.sub)x.sum=r2(x.sum-t.amt);
+  x.rtx='Возврат '+fmt(t.amt)+(x.rc&&x.rk?' (наличными '+fmt(x.rc)+', на карту '+fmt(x.rk)+')':x.rc?' наличными':' на карту')+' вычтен'});return true};
+window.retOld69=r=>!!r&&!(r.rc||r.rk)&&r2(r.cash+r.card+(r.other||0)-r.sum)>0.004;
+/* выручка по картам уже в книге по отчёту № 35: зачисление банка показывается в графе 7, доходом второй раз не становится */
+window.acq35Sync=function(ip){const R={n:0,s:0,bad:[],back:0,txt:''};if(!(ip.retRep||[]).length&&!(ip.ops||[]).some(o=>o.k35))return null;
+ const D={};(ip.retRep||[]).forEach(r=>{if(!r.book||r.book==='skip')return;const q=D[r.date]=D[r.date]||{net:0,gr:0};q.net=r2(q.net+(r.card||0));q.gr=r2(q.gr+(r.card0!=null?r.card0:r.card||0))});
+ const L=acqOps(ip),hit=new Map();
+ Object.keys(D).forEach(d=>{const X=L.filter(q=>q.d.includes(d)&&!hit.has(q.o));if(!X.length||!(D[d].gr>0))return;const s=r2(X.reduce((a,q)=>a+(+q.o.sum||0),0));
+  if(eq(s,D[d].net)||eq(s,D[d].gr))X.forEach(q=>hit.set(q.o,d));else{const one=X.filter(q=>eq(q.o.sum,D[d].net)||eq(q.o.sum,D[d].gr));if(one.length===1)hit.set(one[0].o,d);else R.bad.push({d,k:D[d].net,b:s})}});
+ L.forEach(({o})=>{const d=hit.get(o);
+  if(d){if(o.k35){o.k35.d=d;R.n++;R.s=r2(R.s+(+o.sum||0));return}if(o.kind!=='inc'||!o.nc||o.cd||o.cdRef||o.prnId||o.saleLink||o.docRef)return;o.k35={d,nc:1};o.kind='inc_other';o.nc=false;R.n++;R.s=r2(R.s+(+o.sum||0))}
+  else if(o.k35){if(o.kind==='inc_other'){o.kind='inc';o.nc=!!o.k35.nc;R.back++}delete o.k35}});
+ if(R.n)R.txt='Оплаты картой, которые пришли по выписке и уже есть в кассе ('+R.n+' на '+fmt(R.s)+' руб.), второй раз доходом не станут. ';
+ if(R.bad.length)R.txt+='Не сошлись оплаты картой за '+R.bad.slice(0,4).map(b=>dmy(b.d)+' (касса '+fmt(b.k)+', банк '+fmt(b.b)+')').join(', ')+(R.bad.length>4?' и ещё '+(R.bad.length-4):'')+'. ';
+ return R};
+const _go=bkGo;bkGo=function(){const r=_go.apply(this,arguments);try{const ip=cur(),A=window.acq35Sync(ip);if(A&&(A.n||A.bad.length||A.back)){save();render(true);const sh=document.querySelector('#modalRoot .sheet');if(sh&&A.txt){const e=document.createElement('div');e.className='card';e.style.cssText='border-left:4px solid #2e7d32;margin:8px 0;font-size:14px;line-height:1.45';e.textContent=A.txt;const h=sh.querySelector('h2');h?h.insertAdjacentElement('afterend',e):sh.prepend(e)}}window.acqWarn70&&window.acqWarn70(ip,1)}catch(e){console.warn('5169 go',e)}return r};
+HELP_ADD['Возвраты и аннулирования в отчёте № 35']='<p>В отчёте № 35 графа «Выручка» уже уменьшена на возвраты, а графы «наличными» и «безналичными» показывают все пробитые чеки. Например: наличными 380, картами 340, возврат 280, выручка 440.</p><p>В книгу попадает 440. По дням с возвратом приложение спросит, как вернули деньги: наличными или на карту. От этого зависит приходный ордер. Если вернули наличными, ордер составится на 100 (380 минус 280). Если за день вернули наличными больше, чем приняли, составится расходный ордер на разницу.</p><p>Если выписка банка уже загружена, приложение подскажет способ само: сравнит оплаты картой по кассе с суммой, которую зачислил банк за этот день.</p><p>Возврат за продажу прошлого месяца или года уменьшит выручку в день возврата. Если это другой год или уже сданная декларация, проверьте, не нужно ли уточнить прошлый период.</p>';
+HELP_ADD['Оплаты картой: касса и выписка банка']='<p>Одна и та же оплата картой видна дважды: в отчёте № 35 и в выписке банка. Доходом она должна стать один раз.</p><p>Если загружены оба файла, приложение сравнивает оплаты картой по кассе за день с зачислением банка за этот же день. Когда суммы равны, доход остаётся по кассе, а зачисление показывается в графе 7 и закрывающего документа не требует. Комиссия банка остаётся в расходах.</p><p>Если суммы не сошлись, приложение назовёт день и обе суммы и ничего не изменит. Порядок загрузки файлов не важен.</p>';
+HELP_ORDER[0][1].push('Возвраты и аннулирования в отчёте № 35','Оплаты картой: касса и выписка банка');
+})()}catch(e){console.warn('5169',e)}
+
+/* ===== 3.1176: сверка эквайринга: оплаты картой в кассе, зачисления банка и комиссия по дням, предупреждения о расхождениях ===== */
+try{(function(){
+const E=x=>esc(x==null?'':String(x)),eq=(a,b)=>Math.abs((+a||0)-(+b||0))<0.005,pl=(n,a,b,c)=>{const q=n%10,h=n%100;return q===1&&h!==11?a:q>1&&q<5&&(h<12||h>14)?b:c},MN1=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const LAG=5; /* сколько дней ждать зачисления после дня оплаты */
+const ST={bad:['Не сошлось','#b00020'],none:['Деньги не пришли','#b00020'],extra:['Нет оплат в кассе','#b00020'],dbl:['Доход учтён дважды','#b00020'],guess:['Проверьте день','#8a5a00'],comm:['Проверьте комиссию','#8a5a00'],ok:['Сошлось','#1b7a3a'],man:['Проверено вами','#1b7a3a'],rep:['Сошлось с отчётом эквайринга','#1b7a3a'],wait:['Ждём выписку','#666'],norep:['Нет отчёта кассы','#666'],bank:['Только банк','#666']};
+const WARN=['bad','none','extra','dbl','guess','comm'],GOOD=['ok','man','rep'];
+window.acqCheck=function(ip,year){const y=String(year||ip.year),F=finOf(ip),RP=(ip.retRep||[]),K={},rows={},mvK=new Map(F.mv.filter(m=>m.key).map(m=>[m.key,m])),L=(window.acqOps70?window.acqOps70(ip):[]);
+ RP.forEach(r=>{const q=K[r.date]=K[r.date]||{net:0,gr:0,rk:0,book:0};q.net=r2(q.net+(+r.card||0));q.gr=r2(q.gr+(r.card0!=null?+r.card0:+r.card||0));q.rk=r2(q.rk+(+r.rk||0));if(r.book&&r.book!=='skip')q.book=1});
+ const months=new Set(RP.map(r=>r.date.slice(0,7))),stm=F.stm.filter(s=>!s.card&&s.from&&s.to),cov=d=>stm.some(s=>s.from<=d&&s.to>=d);let repOk=new Set();try{if(ip.acq&&ip.acq.pay&&ip.acq.pay.length)acqMatch(ip).ent.forEach(e=>{if(e.st==='ok'||e.st==='sum')repOk.add(e.key)})}catch(e){}
+ const day=d=>rows[d]=rows[d]||{d,k:K[d]||null,B:[]};
+ Object.keys(K).forEach(d=>{if(K[d].gr>0.004)day(d)});
+ L.forEach(({o,d})=>{const m=mvK.get(o.bankKey),net=m?+m.sum:+o.sum,g=+o.sum||0,cm=r2(g-net);let D=d.find(x=>K[x]&&(eq(K[x].net,g)||eq(K[x].gr,g)))||d[d.length-1]||'',gs=0;
+  if(!D){for(let i=0;i<=7&&!D;i++){const x=dAdd(o.date,-i);if(K[x]&&K[x].gr>0&&(eq(K[x].net,g)||eq(K[x].gr,g))&&!(rows[x]&&rows[x].B.length)){D=x;gs=1}}}
+  if(!D)D=o.date;day(D).B.push({o,g,net,cm,gs,at:o.date})});
+ const fee=new Set((ip.ops||[]).filter(o=>o.kind==='exp'&&/^Комиссия банка по эквайрингу/.test(o.text||'')).map(o=>o.date+'|'+o.docNo)),P=[];Object.values(rows).forEach(r=>r.B.forEach(b=>{if(b.cm>0.004&&b.g>0)P.push(b.cm/b.g*100)}));P.sort((a,b)=>a-b);const med=P.length>=5?P[P.length>>1]:null,noExp=expOff(ip);
+ const A=Object.values(rows).filter(r=>r.d.slice(0,4)===y).sort((a,b)=>a.d.localeCompare(b.d));
+ A.forEach(r=>{const k=r.k,B=r.B;r.g=r2(B.reduce((a,b)=>a+b.g,0));r.net=r2(B.reduce((a,b)=>a+b.net,0));r.cm=r2(r.g-r.net);r.pc=r.g>0?r.cm/r.g*100:0;r.at=[...new Set(B.map(b=>b.at))];r.kn=k?k.net:0;let st,t='';
+  if(k&&k.gr>0.004&&!B.length){let c=1;for(let i=1;i<=LAG;i++)if(!cov(dAdd(r.d,i))){c=0;break}
+   if(k.net<0.005){st='ok';t='Оплату картой в тот же день вернули.'}else if(c){st='none';t='Картой оплатили '+fmt(k.net)+', а в выписке за следующие '+LAG+' дней зачисления нет.'}else{st='wait';t='Выписка банка за '+dmy(dAdd(r.d,1))+'–'+dmy(dAdd(r.d,LAG))+' не загружена.'}}
+  else if(B.length&&(!k||k.gr<0.005)){if(B.every(b=>repOk.has(b.o.bankKey)))st='rep';else if(!RP.length){st='bank';t='Отчётов кассы в приложении нет, сравнить не с чем.'}else if(months.has(r.d.slice(0,7))){st='extra';t='Банк зачислил оплаты картой на '+fmt(r.g)+', а в кассе за этот день оплат картой нет.'+(B.some(b=>!/ОТЧ|ОТ\s+\d/i.test(b.o.text||''))?' Возможно, это оплата через интернет.':'')}else{st='norep';t='Отчёт № 35 за '+MN1[+r.d.slice(5,7)-1]+' не загружен.'}}
+  else{const s=eq(r.g,k.net),s0=eq(r.g,k.gr);
+   if(s||s0){st='ok';if(!s&&k.rk>0){st='bad';t='На карту вернули '+fmt(k.rk)+', но банк зачислил все '+fmt(k.gr)+'. Проверьте, удержал ли банк возврат позже или деньги вернули наличными.'}
+    if(st==='ok'&&B.some(b=>b.gs)){st='guess';t='В выписке нет даты оплат. Сумма совпала с кассой за '+dmy(r.d)+'.'}
+    if(st==='ok'&&k.book&&B.some(b=>b.o.kind==='inc'&&(b.o.cd||b.o.cdRef||b.o.saleLink||b.o.prnId))){st='dbl';t='Выручка уже учтена по кассе, а к этому зачислению составлен ещё и акт. Доход получился двойным: удалите акт или уберите выручку из кассы.'}}
+   else{const x=r2(r.g-k.net);st='bad';t='По кассе картой '+fmt(k.net)+', банк зачислил оплат на '+fmt(r.g)+': '+(x>0?'больше на '+fmt(x)+'. Возможно, чек не пробит или пробит как наличные.':'меньше на '+fmt(-x)+'. Возможно, часть оплат придёт позже, был возврат на карту или наличные пробиты как карта.')}}
+  if(B.length&&(GOOD.includes(st)||st==='norep'||st==='bank')){const nx=B.filter(b=>b.cm<0.005);
+   if(nx.length&&P.length){st='comm';t='В этом зачислении комиссия не выделена. Если выписка загружалась до сборки 51:68, загрузите её ещё раз.'}
+   else if(med!=null&&B.some(b=>Math.abs(b.cm-b.g*med/100)>0.05&&Math.abs(b.cm/b.g*100-med)>0.3)){st='comm';t='Комиссия '+r.pc.toFixed(2).replace('.',',')+'% вместо обычных '+med.toFixed(2).replace('.',',')+'%. Сверьте с договором эквайринга.'}
+   else if(!noExp&&B.some(b=>b.cm>0.004&&!fee.has(b.o.date+'|'+b.o.docNo))){st='comm';t='Комиссия '+fmt(r.cm)+' не внесена в расходы.'}}
+  r.sig=[r.kn,r.g,r.cm,st].join('|');if(WARN.includes(st)&&ip.acqOk&&ip.acqOk[r.d]===r.sig){r.was=t;st='man';t=''}r.st=st;r.t=t});
+ const N={};A.forEach(r=>N[r.st]=(N[r.st]||0)+1);const W=A.filter(r=>WARN.includes(r.st));
+ return {y,A,N,W,med,mis:[...new Set(A.filter(r=>r.st==='norep').map(r=>r.d.slice(0,7)))],wait:A.filter(r=>r.st==='wait'),kas:!!RP.length}};
+const cnt=(C,L)=>L.reduce((a,k)=>a+(C.N[k]||0),0);
+/* предупреждения в «Контроле загрузки» и счётчике замечаний на Обзоре */
+const _fc=finControl;finControl=function(ip){const out=_fc.apply(this,arguments);try{const C=window.acqCheck(ip);C.W.slice(0,6).forEach(r=>out.push([ST[r.st][1]==='#b00020'?'red':'amber','Эквайринг, '+dmy(r.d)+'. '+ST[r.st][0]+'. '+r.t]));if(C.W.length>6)out.push(['red','Эквайринг: ещё '+(C.W.length-6)+' '+pl(C.W.length-6,'день','дня','дней')+' с расхождениями. Откройте «Сверка эквайринга» в Банке.'])}catch(e){console.warn('5170 fc',e)}return out};
+/* окно сверки */
+const V={f:'',m:''};
+function open_(f){const ip=cur(),C=window.acqCheck(ip),root=document.getElementById('modalRoot');if(f!==undefined)V.f=f;const G=[['w','Расхождения',cnt(C,WARN),'#b00020'],['ok','Сошлось',cnt(C,GOOD),'#1b7a3a'],['n','Ждут файлов',cnt(C,['wait','norep','bank']),'#666'],['','Все дни',C.A.length,'#5b4a1f']];
+ if(V.m&&!C.A.some(r=>r.d.slice(5,7)===V.m))V.m='';const in_=r=>V.f==='w'?WARN.includes(r.st):V.f==='ok'?GOOD.includes(r.st):V.f==='n'?['wait','norep','bank'].includes(r.st):true,L=C.A.filter(r=>in_(r)&&(!V.m||r.d.slice(5,7)===V.m)),s=k=>r2(L.reduce((a,r)=>a+(+r[k]||0),0)),ms=[...new Set(C.A.map(r=>r.d.slice(5,7)))];
+ const cell=(t,v,c)=>'<div style="min-width:0"><div style="font-size:12px;color:#666">'+t+'</div><div style="font-size:14px;font-weight:700;white-space:nowrap;color:'+(c||'#111')+'">'+v+'</div></div>';
+ let h='<div class="modal"><div class="sheet" id="acq70" style="max-width:760px"><h2 style="padding-right:120px">Сверка эквайринга</h2><div style="font-size:14px;line-height:1.45;margin:4px 0 10px"><b>'+E(C.y)+' год.</b> Оплаты картой по кассе сравниваются с тем, что зачислил банк, по каждому дню.</div>';
+ if(!C.A.length)h+='<div class="card">За '+E(C.y)+' год нет ни оплат картой в кассе, ни зачислений по эквайрингу. Загрузите выписку банка и отчёт № 35 из кассы.</div>';
+ else{h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px">'+G.map(g=>'<button type="button" data-a70="f" data-k="'+g[0]+'" style="text-align:left;border:'+(V.f===g[0]?'2px solid '+g[3]:'1px solid #e3c96a')+' !important;border-radius:12px;padding:8px 12px;background:#fffdf5;color:#111;min-height:58px;cursor:pointer"><div style="font-size:12.5px;color:#555">'+g[1]+'</div><div style="font-size:20px;font-weight:700;color:'+(g[2]?g[3]:'#999')+'">'+g[2]+'</div></button>').join('')+'</div>';
+  if(!C.W.length)h+='<div class="okmsg" style="margin:8px 0">'+(cnt(C,GOOD)?'Расхождений нет.':'Сравнивать пока нечего: загрузите недостающие файлы.')+'</div>';
+  if(C.mis.length)h+='<div class="card" style="border-left:4px solid #D4AF37;margin:8px 0;font-size:14px;line-height:1.45"><b>Не хватает отчётов № 35 за: '+C.mis.map(m=>MN1[+m.slice(5)-1]).join(', ')+'</b><br>Без них нельзя проверить '+(C.N.norep||0)+' '+pl(C.N.norep||0,'зачисление','зачисления','зачислений')+'.<div class="row" style="margin-top:8px"><button type="button" class="sm red" data-act="doc-file" data-k="skko" data-nox="1">Загрузить отчёт № 35</button></div></div>';
+  if(C.wait.length)h+='<div class="card" style="border-left:4px solid #D4AF37;margin:8px 0;font-size:14px;line-height:1.45"><b>Не хватает выписки банка: дней '+C.wait.length+'</b><br>С '+dmy(C.wait[0].d)+' по '+dmy(C.wait[C.wait.length-1].d)+'.<div class="row" style="margin-top:8px"><button type="button" class="sm red" data-act="doc-file" data-k="bank" data-nox="1">Загрузить выписку</button></div></div>';
+  if(ms.length>1)h+='<label>Месяц</label><select data-m70="1"><option value="">Весь год</option>'+ms.map(m=>'<option value="'+m+'"'+(V.m===m?' selected':'')+'>'+MN1[+m-1]+'</option>').join('')+'</select>';
+  h+='<div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0">'+cell('Картой по кассе',fmt(s('kn')))+cell('Оплаты по банку',fmt(s('g')))+cell('Комиссия банка',fmt(s('cm')))+cell('Пришло на счёт',fmt(s('net')))+'</div>';
+  h+=L.length?L.map(r=>{const q=ST[r.st],w=WARN.includes(r.st);return '<div style="border:1px solid '+(w?q[1]:'#e6dcc0')+';border-left:5px solid '+q[1]+';border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+dmy(r.d)+'</b><b style="color:'+q[1]+';font-size:13.5px">'+q[0]+'</b></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-top:4px">'+cell('Касса',r.k?fmt(r.kn):'нет')+cell('Банк',r.B.length?fmt(r.g):'нет')+cell('Комиссия',r.B.length?fmt(r.cm)+(r.cm?' ('+r.pc.toFixed(1).replace('.',',')+'%)':''):'')+cell('На счёт',r.B.length?fmt(r.net):'')+'</div>'+(r.at.length?'<div style="font-size:12.5px;color:#666;margin-top:3px">зачислено '+r.at.map(dmy).join(', ')+'</div>':'')+(r.t?'<div style="font-size:14px;line-height:1.4;margin-top:4px;color:#333">'+E(r.t)+'</div>':'')+(r.was?'<div style="font-size:13px;color:#666;margin-top:4px">'+E(r.was)+'</div>':'')+
+    (w?'<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">'+(r.st==='guess'?'<button type="button" class="sm red" data-a70="yes" data-d="'+r.d+'">Да, это оплаты за этот день</button>':'')+'<button type="button" class="sm ghost" data-a70="ok" data-d="'+r.d+'">Проверено, всё верно</button></div>':r.st==='man'?'<div class="row" style="margin-top:6px"><button type="button" class="sm ghost" data-a70="un" data-d="'+r.d+'">Вернуть в расхождения</button></div>':'')+'</div>'}).join(''):'<div class="card">В этом списке дней нет.</div>'}
+ h+='<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="ghost" data-act="acq-open">Сверка с отчётом платёжной системы</button><button type="button" class="ghost" data-a70="x">Закрыть</button></div></div></div>';
+ root.innerHTML=h}
+window.acqCheckOpen=f=>{V.m='';open_(f===undefined?'':f)};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a70]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const a=b.dataset.a70,ip=cur(),d=b.dataset.d;
+ if(a==='open'){V.m='';open_(b.dataset.k||'');return}if(a==='x'){document.getElementById('modalRoot').innerHTML='';render(true);return}if(a==='f'){open_(b.dataset.k);return}
+ const sh=document.getElementById('acq70'),y=sh?sh.scrollTop:0,r=window.acqCheck(ip).A.find(z=>z.d===d);if(!r)return;
+ if(a==='ok'){ip.acqOk=ip.acqOk||{};ip.acqOk[d]=r.sig;toast('Отмечено. Если суммы изменятся, предупреждение вернётся.',3500)}else if(a==='un'){if(ip.acqOk)delete ip.acqOk[d]}else if(a==='yes'){r.B.forEach(q=>{if(q.gs)q.o.k35m=d});window.acq35Sync&&window.acq35Sync(ip)}
+ save();open_();const s2=document.getElementById('acq70');if(s2)s2.scrollTop=y},true);
+document.addEventListener('change',e=>{if(e.target&&e.target.dataset&&e.target.dataset.m70){V.m=e.target.value;open_()}});
+/* после загрузки файла: предупреждение сразу */
+window.acqWarn70=function(ip,inSheet){const C=window.acqCheck(ip);if(!C.W.length)return;const n=C.W.length,t='<b>Эквайринг: расхождения за '+n+' '+pl(n,'день','дня','дней')+'</b><div style="font-size:14px;line-height:1.45;margin:4px 0 8px">'+C.W.slice(0,3).map(r=>dmy(r.d)+': '+E(r.t)).join('<br>')+(n>3?'<br>и ещё '+(n-3):'')+'</div><button type="button" class="sm red" data-a70="open" data-k="w">Посмотреть расхождения</button>';
+ if(inSheet){const sh=document.querySelector('#modalRoot .sheet');if(sh){const e=document.createElement('div');e.className='card';e.style.cssText='border-left:4px solid #b00020;margin:8px 0';e.innerHTML=t;const h=sh.querySelector('h2');h?h.insertAdjacentElement('afterend',e):sh.prepend(e);return}}
+ const root=document.getElementById('modalRoot');if(!root.innerHTML.trim())open_('w')};
+/* карточка в Банке, на Обзоре и в отчётах о продажах */
+function place(){const v=document.getElementById('view');if(!v||document.getElementById('a70card'))return;const ip=cur();if(!ip)return;const hs=location.hash||'',bank=/book/.test(hs)&&(ui.bk==='money'||ui.bk==='rret'),home=/home/.test(hs)||hs===''||hs==='#/';if(!bank&&!home)return;const C=window.acqCheck(ip);if(!C.A.length||(home&&!C.W.length))return;
+ const n=C.W.length,ok=cnt(C,GOOD),nf=cnt(C,['wait','norep','bank']),e=document.createElement('div');e.id='a70card';e.className='card noprint';e.style.cssText='border-left:5px solid '+(n?'#b00020':nf?'#D4AF37':'#2e7d32')+' !important;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap';
+ e.innerHTML='<div style="flex:1 1 220px;min-width:0"><b style="color:'+(n?'#b00020':'inherit')+'">Сверка эквайринга: '+(n?'расхождений '+n:ok?'расхождений нет':'не хватает файлов')+'</b><div style="font-size:14px;line-height:1.4;margin-top:2px">'+(n?dmy(C.W[0].d)+': '+E(C.W[0].t):'Сошлось дней: '+ok+(nf?', ждут файлов: '+nf:'')+'.')+'</div></div><button type="button" class="sm '+(n?'red':'')+'" data-a70="open" data-k="'+(n?'w':'')+'">Открыть сверку</button>';
+ const a=[...v.querySelectorAll('.card,.mny,h2,h3')].find(x=>bank?/^ЧТО ДАЛЬШЕ|^Что дальше/i.test(x.textContent.trim()):/^Система налогообложения/.test(x.textContent.trim()));if(a&&a.offsetHeight)a.insertAdjacentElement('afterend',e);else{const t=v.querySelector('h2');t&&t.offsetHeight?t.insertAdjacentElement('afterend',e):v.prepend(e)}}
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{place()}catch(e){console.warn('5170 place',e)}[250,700,1500].forEach(t=>setTimeout(()=>{try{place()}catch(e){}},t));return r};
+HELP_ADD['Сверка эквайринга: касса и банк']='<p>«Банк» → «Сверка эквайринга». Приложение по каждому дню сравнивает оплаты картой из отчёта № 35 с тем, что зачислил банк, и проверяет комиссию.</p><p>Предупреждения:</p><p><b>Не сошлось</b>: суммы кассы и банка разные. <b>Деньги не пришли</b>: картой оплатили, а за 5 дней зачисления нет. <b>Нет оплат в кассе</b>: банк зачислил деньги, а чеков с оплатой картой за этот день нет. <b>Доход учтён дважды</b>: выручка есть по кассе, и к тому же зачислению составлен акт. <b>Проверьте комиссию</b>: процент отличается от обычного, комиссия не выделена или не внесена в расходы.</p><p>Предупреждение появляется сразу после загрузки файла, в «Банке», на «Обзоре» и в счётчике замечаний. Если вы разобрались и всё верно, нажмите «Проверено, всё верно». Если суммы потом изменятся, предупреждение вернётся.</p><p>Если не хватает выписки или отчёта кассы, приложение напишет, за какие месяцы их загрузить. Это не расхождение.</p>';
+HELP_ORDER[0][1].push('Сверка эквайринга: касса и банк');
+})()}catch(e){console.warn('5170',e)}
 
 </script>
 <style id="club4Css">
