@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261224-5166';
+const APP_BUILD='20261224-5167';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -14366,8 +14366,8 @@ function finControl(ip){
   const F=finOf(ip),out=[],ign=S.finIgn||{};
   F.acc.forEach(a=>{
     const L=F.stm.filter(s=>s.acct===a.id).sort((x,y)=>String(x.from).localeCompare(String(y.from)));
-    L.forEach(s=>{if(s.diff!=null&&Math.abs(s.diff)>=0.01)out.push(['red',a.name+': остаток на начало выписки за '+dmy(s.from)+'–'+dmy(s.to)+' по банку '+fmt(s.open)+', по приложению на тот момент '+fmt(r2(s.open-s.diff))+' (расхождение '+fmt(s.diff)+'). Вероятно, не загружена выписка за предыдущий период или часть операций.'])});
-    for(let i=1;i<L.length;i++){const gap=Math.round((new Date(L[i].from)-new Date(L[i-1].to))/864e5);if(gap>1)out.push(['amber',a.name+': между выписками нет периода с '+dmy(dAdd(L[i-1].to,1))+' по '+dmy(dAdd(L[i].from,-1))+'. Загрузите выписку за этот период.'])}
+    const J=window.stmJoin67?window.stmJoin67(ip,a,L):{msg:[],told:new Set()};J.msg.forEach(x=>out.push(x));
+    L.forEach(s=>{if(!J.told.has(s.id)&&s.diff!=null&&Math.abs(s.diff)>=0.01)out.push(['red',a.name+': остаток на начало выписки за '+dmy(s.from)+'–'+dmy(s.to)+' по банку '+fmt(s.open)+', по приложению на тот момент '+fmt(r2(s.open-s.diff))+' (расхождение '+fmt(s.diff)+'). Вероятно, не загружена выписка за предыдущий период или часть операций.'])});
     const ls=L.length?L[L.length-1]:null;
     if(a.type==='bank'&&ls){const age=Math.round((new Date(todayISO())-new Date(ls.to))/864e5);if(age>10)out.push(['amber',a.name+': последняя выписка загружена по '+dmy(ls.to)+', прошло дней: '+age+'. Остаток на счёте может быть устаревшим.'])}
     if(a.type==='bank'&&!L.length)out.push(['amber',a.name+': ни одной выписки не загружено, остаток указан вручную.']);
@@ -20246,7 +20246,7 @@ function bkMissing(ip){
   (ip.settle||[]).forEach(e=>e.bankKey&&sk.add(e.bankKey));
   const nm=[],off=[];
   F.mv.forEach(m=>{if(m.src!=='bank'||!m.key||jk.has(m.key)||ign[m.key])return;
-    const r={m,inSt:sk.has(m.key)};
+    const r={m,inSt:sk.has(m.key)};if(r.inSt&&m.dir==='out'&&/ПОДОХОДН/i.test(m.text||''))return;
     if(m.dir==='out'&&expOff(ip))off.push(r);else nm.push(r)});
   const by=(a,b)=>String(b.m.date).localeCompare(String(a.m.date));
   return {list:nm.sort(by),off:off.sort(by),sum:r2(nm.reduce((a,r)=>a+(+r.m.sum||0),0))}}
@@ -47574,7 +47574,8 @@ function cardParse(aoa,strict){let hi=-1,H=[];for(let i=0;i<Math.min(30,(aoa||[]
   if(v==null||Math.abs(v)<0.005)return;x.sum=r2(v);x.k=kindOf(t,v);x.shop=x.k==='buy'||x.k==='ref'?shop(p||t):'';R.push(x)});
  if(!R.length)return null;const seen={};R.forEach(x=>{const b=[x.date,x.sum.toFixed(2),N(x.raw).slice(0,40)].join('|');seen[b]=(seen[b]||0)+1;x.k0=b+(seen[b]>1?'~'+seen[b]:'')});
  let bad=0,open=null;if(R.every(x=>x.bal!=null)){open=r2(R[0].bal-R[0].sum);let b=open;R.forEach(x=>{b=r2(b+x.sum);if(!same(b,x.bal))bad++})}
- return {rows:R,iban:(top.replace(/\s/g,'').match(/BY\d{2}[A-Z0-9]{4}\d{4}[A-Z0-9]{16}/)||[aoa.iban||''])[0]||'',bank:(top.match(/ОАО\s*[«"]([^»"]+)/)||[])[1]||'',holder:(top.match(/(?:держатель|предприниматель)\s+([А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+)/i)||[])[1]||'',open,close:open==null?null:R[R.length-1].bal,bad}}
+ const od=R.map(x=>x.od||x.date).sort();let from=od[0],to=od[od.length-1];{const m=/период\D{0,20}?(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})\D{1,20}?(\d{1,2}[.\/-]\d{1,2}[.\/-]\d{4})/i.exec(top);if(m){const a=dIso(m[1]),b=dIso(m[2]);if(a&&b&&a<=from&&b>=to){from=a;to=b}}}
+ return {from,to,rows:R,iban:(top.replace(/\s/g,'').match(/BY\d{2}[A-Z0-9]{4}\d{4}[A-Z0-9]{16}/)||[aoa.iban||''])[0]||'',bank:(top.match(/ОАО\s*[«"]([^»"]+)/)||[])[1]||'',holder:(top.match(/(?:держатель|предприниматель)\s+([А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+)/i)||[])[1]||'',open,close:open==null?null:R[R.length-1].bal,bad}}
 window.cardParse66=cardParse;
 const _dc=docClassify;docClassify=function(L,fname,names){
  try{const card=window.__fdir==='card';for(const a of (L||[])){const C=cardParse(a,!card);if(C)return {k:'card66',fname,C,aoa:a}}
@@ -47587,10 +47588,10 @@ function cardPrev(C,next){const ip=cur(),root=document.getElementById('modalRoot
  let emp=(ctx&&ctx.emp)||(known&&known.emp)||C.holder||'';const R=C.rows,G=k=>R.filter(x=>x.k===k),sm=L=>r2(L.reduce((a,x)=>a+Math.abs(x.sum),0));
  const NM={top:'Пополнение карты',buy:'Покупка',ref:'Возврат',fee:'Комиссия банка',int:'Проценты банка'},CL={top:'#1b7a3a',ref:'#1b7a3a',int:'#1b7a3a',buy:'#222',fee:'#8a5a00'};
  const by={};R.forEach(x=>{if(x.k==='buy'||x.k==='ref'){const b=by[x.shop||'Не указан']=by[x.shop||'Не указан']||{n:0,s:0};if(x.k==='buy')b.n++;b.s=r2(b.s-x.sum)}});
- const draw=()=>{const have=new Set((ip.cardStm||[]).map(z=>z.key).concat(F.mv.map(m=>m.key).filter(Boolean))),dup=x=>have.has(keyOf(emp,x)),nd=R.filter(dup).length;
+ const draw=()=>{const DS=window.cardDup67(ip,C,emp,x=>keyOf(emp,x)),dup=x=>DS.has(x),nd=R.filter(dup).length;
  root.innerHTML='<div class="modal"><div class="sheet" id="c66" style="max-width:760px"><h2 style="padding-right:120px">Выписка по корпоративной карте</h2>'+
   '<label>Чья карта (подотчётное лицо)</label><input id="c66e" list="c66l" autocomplete="off" placeholder="Фамилия Имя Отчество" value="'+E(emp)+'"><datalist id="c66l">'+PP.map(p=>'<option value="'+E(p)+'">').join('')+'</datalist>'+
-  (C.open==null?'<div class="warn amber" style="margin:8px 0">В файле нет столбца с остатком, поэтому сверить движение с банком нельзя.</div>':C.bad?'<div class="warn red" style="margin:8px 0">Остаток не сходится в строках: '+C.bad+'. Проверьте файл, часть операций могла прочитаться неверно.</div>':'<div class="okmsg" style="margin:8px 0">Остатки сходятся по каждой строке: '+fmt(C.open)+' на начало, '+fmt(C.close)+' на конец.</div>')+
+  (C.open==null?'<div class="warn amber" style="margin:8px 0">В файле нет столбца с остатком, поэтому сверить движение с банком нельзя.</div>':C.bad?'<div class="warn red" style="margin:8px 0">Остаток не сходится в строках: '+C.bad+'. Проверьте файл, часть операций могла прочитаться неверно.</div>':'<div class="okmsg" style="margin:8px 0">Остатки сходятся по каждой строке: '+fmt(C.open)+' на начало, '+fmt(C.close)+' на конец.</div>')+window.cardJoin67(ip,C,emp,nd)+
   '<div class="card" style="margin:8px 0;font-size:14px;line-height:1.6">'+[['top','Пополнения карты','выдача под отчёт, не расход'],['buy','Покупки','ждут чека и авансового отчёта'],['ref','Возвраты и отмены','уменьшат покупку'],['fee','Комиссии банка',expOff(ip)?'в расходы не идут: выбран норматив':'сразу в расходы'],['int','Проценты банка','прочий доход']].filter(q=>G(q[0]).length).map(q=>'<div><b>'+q[1]+': '+G(q[0]).length+' на '+fmt(sm(G(q[0])))+' руб.</b> · '+q[2]+'</div>').join('')+'</div>'+
   '<details class="card" style="margin:8px 0" open><summary style="cursor:pointer;font-weight:700">Кому платили</summary><div style="font-size:14px;margin-top:6px">'+Object.entries(by).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span>'+E(k)+' · покупок: '+v.n+'</span><b>'+fmt(v.s)+'</b></div>').join('')+'</div></details>'+
   '<details class="card" style="margin:8px 0"><summary style="cursor:pointer;font-weight:700">Все операции: '+R.length+(nd?', уже загружены: '+nd:'')+'</summary><div style="max-height:44vh;overflow:auto">'+R.map((x,i)=>'<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #eee;margin:0"><input type="checkbox" data-c66="'+i+'" style="flex:0 0 18px;width:18px;height:18px;margin:1px 0 0"'+(dup(x)?' disabled':' checked')+'><span style="flex:1;font-size:13px;color:#111">'+dmy(x.date)+' · <b>'+E(x.shop||NM[x.k])+'</b><br><small>'+(dup(x)?'уже загружено':E(x.name||NM[x.k])+(x.term?', терминал '+E(x.term):''))+'</small></span><b style="white-space:nowrap;color:'+CL[x.k]+'">'+(x.sum>0?'+':'−')+fmt(Math.abs(x.sum))+'</b></label>').join('')+'</div></details>'+
@@ -47600,7 +47601,7 @@ function cardPrev(C,next){const ip=cur(),root=document.getElementById('modalRoot
   toast('Загружено операций: '+n.all+'. Выдач под отчёт: '+n.iss+', покупок ждут чека: '+n.buy+(n.ref?', возвратов учтено: '+n.ref:'')+'.',9000);if(next)setTimeout(next,60);setTimeout(()=>{try{window.empView&&window.empView(emp)}catch(e){}},120)}};
  draw()}
 function cardSave(ip,C,emp,L){const F=finOf(ip),n={all:0,iss:0,buy:0,ref:0},a=cardAcc(ip,emp,1,C.iban,C.bank),sid=uid(),off=expOff(ip);ip.cardStm=ip.cardStm||[];ip.accObs=ip.accObs||[];ip.accRet=ip.accRet||[];ip.ops=ip.ops||[];
- const ds=C.rows.map(x=>x.od||x.date).sort(),from=ds[0],to=ds[ds.length-1],bank=C.bank||a.bank||'Банк';
+ const from=C.from,to=C.to,bank=C.bank||a.bank||'Банк';
  if(C.open!=null&&(!a.openDate||from<a.openDate)){a.open=C.open;a.openDate=from}
  const grp=new Map(),used=new Set();
  L.forEach(x=>{const key=keyOf(emp,x);if(F.mv.some(m=>m.key===key)||ip.cardStm.some(z=>z.key===key))return;n.all++;const d=x.od||x.date;
@@ -47618,7 +47619,7 @@ function cardSave(ip,C,emp,L){const F=finOf(ip),n={all:0,iss:0,buy:0,ref:0},a=ca
  grp.forEach(g=>{const base={id:uid(),cur:'BYN',rate:1,scale:1,sumCur:g.s,sum:g.s,date:g.d,docDate:g.d,docNo:'',docType:'Банковская выписка',party:bank,bankKey:'card#'+g.keys[0],cst:sid,nc:false,tr:false,revGoods:false,ct:''};
   if(g.k==='fee'){if(!off)ip.ops.push(Object.assign(base,{kind:'exp',text:'Комиссия банка по корпоративной карте: '+N(g.t).replace(/^комиссия (банка )?(за )?/,'')+(g.n>1?' ('+g.n+' раз)':'')}));ip.accRet.push({id:uid(),emp,date:g.d,sum:g.s,how:'bank',note:'Комиссия банка, списанная с карты',cst:sid})}
   else{ip.ops.push(Object.assign(base,{kind:'inc',vnr:1,text:'Проценты банка по счёту корпоративной карты'}));ip.accObs.push({id:uid(),emp,date:g.d,sum:g.s,kind:'hoz',ret:'',purp:'Проценты банка, зачисленные на карту',pay:'bank',card:1,cst:sid})}});
- if(n.all)F.stm.push({id:sid,acct:a.id,from,to,open:C.open==null?0:C.open,close:C.close==null?0:C.close,td:r2(L.reduce((s,x)=>s+(x.sum<0?-x.sum:0),0)),tk:r2(L.reduce((s,x)=>s+(x.sum>0?x.sum:0),0)),n:n.all,added:n.all,diff:null,after:C.close==null?null:r2(finBalAt(ip,a,to)-C.close),at:todayISO(),card:1});trimIss(ip,emp);
+ if(n.all)F.stm.push({id:sid,acct:a.id,from,to,open:C.open==null?0:C.open,close:C.close==null?0:C.close,td:r2(C.rows.reduce((s,x)=>s+(x.sum<0?-x.sum:0),0)),tk:r2(C.rows.reduce((s,x)=>s+(x.sum>0?x.sum:0),0)),n:n.all,added:n.all,diff:null,after:C.close==null?null:r2(finBalAt(ip,a,to)-C.close),at:todayISO(),card:1});trimIss(ip,emp);
  return n}
 window.cardSave66=cardSave;
 /* удаление выписок: карта удаляется вместе со своими записями, временные половины переводов убираются */
@@ -47695,6 +47696,37 @@ try{Object.assign(HELP_ADD,{
 ['Перевод между своими счетами и на корпоративную карту','Проценты банка и другие прочие доходы','Приходные ордера из 1С: по одному и папкой'].forEach(t=>HELP_ORDER[0][1].push(t));
 HELP_ADD['Выписка по корпоративной карте подотчётного лица']='<p>Загрузите выписку в «Банке» или в карточке подотчётного лица и укажите, чья это карта. Карта появится в «Банке» отдельным счётом со своим остатком.</p><p>Пополнения становятся выдачей под отчёт, покупки ждут чека, возвраты уменьшают покупку, комиссии банка сразу идут в расходы, проценты в прочие доходы. Пополнение, которое уже есть в выписке расчётного счёта, второй раз не считается. Вверху окна видно, сходятся ли остатки с банком и кому сколько заплачено.</p><p>Скан выписки приложение не читает. Скачайте её из интернет-банка в Word или Excel.</p>'}catch(e){}
 })()}catch(e){console.warn('5166',e)}
+
+/* ===== 3.1173: стыки выписок по остаткам, период из шапки файла, пересекающиеся выписки по карте ===== */
+try{(function(){
+const ok=v=>typeof v==='number'&&isFinite(v),eq=(a,b)=>Math.abs(a-b)<0.01,N=x=>String(x==null?'':x).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+const known=s=>ok(s.open)&&ok(s.close)&&!(s.card&&s.after==null);
+/* L: выписки счёта по дате начала. Пропуск есть, только если остаток на конец одной не равен остатку на начало следующей */
+window.stmJoin67=function(ip,a,L){const msg=[],told=new Set();
+ L.forEach(s=>{ /* выписку за прежний период могли загрузить позже: записанное расхождение пересчитывается */
+  if(ok(s.diff)&&!eq(s.diff,0)&&ok(s.open)&&s.from>(a.openDate||'0000-00-00'))s.diff=r2(s.open-finBalAt(ip,a,dAdd(s.from,-1)));
+  if(ok(s.diff)&&!eq(s.diff,0)&&s.from===a.openDate&&eq(+a.open||0,s.open))s.diff=0;
+  if(ok(s.after)&&!eq(s.after,0)&&ok(s.close))s.after=r2(finBalAt(ip,a,s.to)-s.close)});
+ let p=L[0];for(let i=1;i<L.length;i++){const s=L[i],gap=Math.round((new Date(s.from)-new Date(p.to))/864e5),k=known(p)&&known(s);
+  if(gap>1&&!(k&&eq(p.close,s.open))){told.add(s.id);msg.push(['amber',a.name+': не хватает выписки за '+dmy(dAdd(p.to,1))+'–'+dmy(dAdd(s.from,-1))+'. '+(k?'Остаток на '+dmy(p.to)+' был '+fmt(p.close)+', а следующая выписка начинается с '+fmt(s.open)+'. ':'')+'Загрузите выписку за этот период.'])}
+  else if(gap===1&&s.card&&k&&!eq(p.close,s.open)){told.add(s.id);msg.push(['red',a.name+': выписки не стыкуются. На '+dmy(p.to)+' остаток '+fmt(p.close)+', а с '+dmy(s.from)+' начинается с '+fmt(s.open)+'. Проверьте, все ли операции загружены.'])}
+  if(String(s.to)>String(p.to))p=s}
+ return {msg,told}};
+const accOf=(ip,C,emp)=>{const A=finOf(ip).acc.filter(a=>a.card);return A.find(a=>C.iban&&a.num===C.iban)||A.find(a=>(!C.iban||!a.num)&&N(a.emp)===N(emp))};
+/* операции из файла, которые уже есть: сначала точное совпадение, потом по дате и сумме (тот же период в другом файле банка) */
+window.cardDup67=function(ip,C,emp,key){const F=finOf(ip),have=new Set((ip.cardStm||[]).map(z=>z.key).concat(F.mv.map(m=>m.key).filter(Boolean))),D=new Set(),a=accOf(ip,C,emp),g=(d,s)=>d+'|'+(+s).toFixed(2),cnt={};
+ if(a)F.mv.forEach(m=>{if(m.acct===a.id&&m.src==='card'){const k=g(m.date,m.dir==='in'?m.sum:-m.sum);cnt[k]=(cnt[k]||0)+1}});
+ C.rows.forEach(x=>{if(have.has(key(x))){D.add(x);const k=g(x.od||x.date,x.sum);if(cnt[k])cnt[k]--}});
+ C.rows.forEach(x=>{if(D.has(x))return;const k=g(x.od||x.date,x.sum);if(cnt[k]>0){cnt[k]--;D.add(x)}});return D};
+/* строка в окне загрузки: период, стык с уже загруженным, повторы */
+window.cardJoin67=function(ip,C,emp,nd){const a=accOf(ip,C,emp),box=(k,t)=>'<div class="'+k+'" style="margin:8px 0">'+t+'</div>';let h='<div style="font-size:14px;margin:6px 0">Период выписки: <b>'+dmy(C.from)+'–'+dmy(C.to)+'</b></div>';
+ if(nd===C.rows.length)return h+box('warn amber','Все операции этого файла уже загружены. Повторно ничего не добавится.');
+ if(nd)h+=box('warn amber','Часть этого периода уже загружена: операций '+nd+'. Повторно они не добавятся, загрузятся только новые: '+(C.rows.length-nd)+'.');
+ if(a&&C.open!=null&&a.openDate&&C.from>a.openDate){const b=finBalAt(ip,a,dAdd(C.from,-1));h+=eq(b,C.open)?box('okmsg','Начало сходится с прежней выпиской: '+fmt(b)+'.'):box('warn amber','На '+dmy(dAdd(C.from,-1))+' в приложении остаток '+fmt(b)+', а эта выписка начинается с '+fmt(C.open)+'. Похоже, не хватает более ранней выписки. Эту можно загрузить сейчас, а недостающую потом.')}
+ return h};
+Object.assign(HELP_ADD,{'Пропуски и повторы в банковских выписках':'<p>Приложение сравнивает остаток на конец одной выписки с остатком на начало следующей. Если они равны, пропуска нет, даже когда между выписками несколько дней без операций.</p><p>Если остатки разные, в «Контроле загрузки» будет написано, за какие даты не хватает выписки и какие остатки не сошлись. Загружать выписки можно в любом порядке: когда добавите недостающую, предупреждение исчезнет.</p><p>Если периоды двух выписок по корпоративной карте пересекаются, уже загруженные операции второй раз не добавятся. В окне загрузки видно, сколько их.</p>'});
+HELP_ORDER[0][1].push('Пропуски и повторы в банковских выписках');
+})()}catch(e){console.warn('5167',e)}
 
 </script>
 <style id="club4Css">
