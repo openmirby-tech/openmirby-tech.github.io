@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261225-5183';
+const APP_BUILD='20261225-5186';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -10970,7 +10970,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return
   if(t.dataset.hrd){const ip=cur(),q=t.dataset.hrd.split(':'),id=q[0],d=+q[1],m=ui.pm,rec=pmRec(ip,m),v=t.value.trim().replace(',','.');rec.hrs=rec.hrs||{};rec.hrs[id]=rec.hrs[id]||{};const x=rec.hrs[id][d]||{};
     if(v===''){delete rec.hrs[id][d]}else{const n=parseFloat(v);if(!(n>=0&&n<=24)){toast('Часы за день: от 0 до 24');render(true);return}const hol=holSet(m,+ip.year).has(d);if(n>0){x.h=String(n);rec.hrs[id][d]=x;if(!evCode(ip,id,m,d))tabSet(ip,m,id,d,hol?'В':'Я')}else{delete rec.hrs[id][d];if(!evCode(ip,id,m,d))tabSet(ip,m,id,d,'В')}}
     save();render(true);return}
-  if(t.dataset.schemp){const ip=cur(),q=t.dataset.schemp.split(':'),e=ip.staff.find(x=>x.id===q[0]);if(e){let v=t.value;if(['hpd','rate','dayRate','commPct','bonV'].includes(q[1])){v=nz(v);if(q[1]==='hpd'){v=v>0&&v<=24?v:8;delete e.wkH}else v=v>0?v:''}if(q[1]==='hrBase'){ip.settings=ip.settings||{};ip.settings.hrBase=t.value;save();render(true);return}if(q[1]==='senScale'){ip.settings=ip.settings||{};ip.settings.senScale=t.value.trim();save();render(true);return}if(q[1]==='senOn'){if(t.value)e.senOn=1;else delete e.senOn;save();render(true);return}if(q[1]==='wb'){const B=WK_B.find(x=>x[0]===t.value);e.wkB=t.value;if(B&&B[2]){e.wkH=B[2];e.hpd=Math.round(B[2]/5*100)/100}else if(B&&B[0]==='std'){delete e.wkH;e.hpd=8}save();render(true);return}if(q[1]==='wk'){v=nz(v);if(v>0&&v<=60){e.wkH=v;e.hpd=Math.round(v/5*100)/100}else{delete e.wkH;e.hpd=8}save();render(true);return}e[q[1]]=v;save();render(true)}return}
+  if(t.dataset.schemp){const ip=cur(),q=t.dataset.schemp.split(':'),e=ip.staff.find(x=>x.id===q[0]);if(e){let v=t.value;if(['hpd','rate','dayRate','commPct','bonV'].includes(q[1])){v=nz(v);if(q[1]==='hpd'){v=v>0&&v<=24?v:8;if(!(shareOf(e)<1))delete e.wkH}else v=v>0?v:''}if(q[1]==='hrBase'){ip.settings=ip.settings||{};ip.settings.hrBase=t.value;save();render(true);return}if(q[1]==='senScale'){ip.settings=ip.settings||{};ip.settings.senScale=t.value.trim();save();render(true);return}if(q[1]==='senOn'){if(t.value)e.senOn=1;else delete e.senOn;save();render(true);return}if(q[1]==='wb'){const B=WK_B.find(x=>x[0]===t.value);e.wkB=t.value;if(B&&B[2]){e.wkH=B[2];e.hpd=Math.round(B[2]/5*(e.wtime==='pday'?shareOf(e):1)*100)/100}else if(B&&B[0]==='std'){delete e.wkH;e.hpd=8*(e.wtime==='pday'?shareOf(e):1)}save();render(true);return}if(q[1]==='wk'){v=nz(v);if(v>0&&v<=60){e.wkH=v;e.hpd=Math.round(v/5*(e.wtime==='pday'?shareOf(e):1)*100)/100}else{delete e.wkH;e.hpd=8*(e.wtime==='pday'?shareOf(e):1)}save();render(true);return}e[q[1]]=v;save();render(true)}return}
   if(t.dataset.stsel){const ip=cur(),Z=ip.stat=ip.stat||{};Z.sel=Z.sel||{};const k=t.dataset.stsel;Z.sel[k]=t.type==='checkbox'?t.checked:t.value.trim();save();render(true);return}
   if(t.dataset.stact){const ip=cur(),Z=ip.stat=ip.stat||{};Z.acts=Z.acts||{};Z.acts[t.dataset.stact]=t.checked;save();render(true)}
   else if(t.dataset.stform){const ip=cur(),Z=ip.stat=ip.stat||{};Z.on=Z.on||{};Z.on[t.dataset.stform]=t.checked;save()}});
@@ -12191,7 +12191,7 @@ function preHolDay(ip,m,d){if(!ip.settings||ip.settings.preHol!=='on')return fal
 function preHolCount(ip,m){let c=0;for(let d=1;d<=dim(ip.year,m);d++)if(preHolDay(ip,m,d))c++;return c}
 const stdH=(ip,m,e,d)=>{const sc=e&&e.sch?schOf(ip,e.sch):null;if(sc)return schHours(ip,sc,+ip.year,m,d,e);return Math.max(0,hpdOf(e)-(preHolDay(ip,m,d)?1:0))};
 function pcNorm(y,m,six){const o=ui.pcw,od=ui.pcd;ui.pcw=six?'6':'5';ui.pcd=0;try{return pcMonth(y,m).hr}finally{ui.pcw=o;ui.pcd=od}}
-function normFor(ip,m,e){const sc=e&&e.sch?schOf(ip,e.sch):null,six=!!(sc&&sc.kind==='week'&&sc.pat[5]>0&&!(sc.pat[6]>0));return r2(pcNorm(+ip.year,m,six)*(hpdOf(e)/8))}
+function normFor(ip,m,e){const sc=e&&e.sch?schOf(ip,e.sch):null,six=!!(sc&&sc.kind==='week'&&sc.pat[5]>0&&!(sc.pat[6]>0));return r2(pcNorm(+ip.year,m,six)*(hpdOf(e)/8)*(e&&e.wtime==='pweek'?shareOf(e):1))}
 function schNight(ip,m,e,d,hh){const sc=e&&e.sch?schOf(ip,e.sch):null;return sc&&sc.night>0&&hh>0?Math.min(sc.night,hh):0}
 function schAbs(ip,m,e){let h=0;const sc=e&&e.sch?schOf(ip,e.sch):null;
   for(let d=1;d<=dim(ip.year,m);d++){const iso=ip.year+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),out=(e.hire&&iso<e.hire)||(e.dismDate&&iso>e.dismDate);if(!evCode(ip,e.id,m,d)&&!out)continue;h+=sc?schHours(ip,sc,+ip.year,m,d,e):(calOff(+ip.year,m,d)?0:Math.max(0,hpdOf(e)-(preHolDay(ip,m,d)?1:0)))}return r2(h)}
@@ -12214,6 +12214,8 @@ function tabSum(ip,m,e){let h=0,o=0,n=0,v=0,days=0,tot=0;
     else if(c==='В'&&hh>0){v+=hh;n+=hasN?nz(x.n):schNight(ip,m,e,d,hh);tot+=hh}}
   return{h:r2(h),o:r2(o),n:r2(n),v:r2(v),days,tot:r2(tot)}}
 function normDays(ip,m){const n=num(pmGet(ip,m).norm);if(isFinite(n)&&n>0)return n;let c=0;for(let d=1;d<=dim(ip.year,m);d++)if(defCode(ip,m,d)==='Я')c++;return c}
+/* рабочие дни месяца по графику работника: оклад по дням делится на его смены, а не на календарь пятидневки */
+function normDaysE(ip,m,e){const sc=e&&e.sch?schOf(ip,e.sch):null;if(!sc||e.tmode==='sum')return normDays(ip,m);let c=0;for(let d=1;d<=dim(ip.year,m);d++)if(schHours(ip,sc,+ip.year,m,d,e)>0&&!(sc.kind==='cycle'&&holSet(m,+ip.year).has(d)))c++;return c||normDays(ip,m)}
 function workedDays(ip,m,id){let c=0;for(let d=1;d<=dim(ip.year,m);d++){if(codeOf(ip,m,id,d)==='Я')c++}return c}
 function avgDays(ip,m,id){let c=0;for(let d=1;d<=dim(ip.year,m);d++){if('КУДГФ'.includes(codeOf(ip,m,id,d)))c++}return c}
 const JT={main:'основное место работы',ext:'внешнее совместительство',int:'внутреннее совместительство'};
@@ -12252,7 +12254,7 @@ const nz=x=>{const v=num(x);return isFinite(v)?v:0};
 const inpOf=(ip,m,id)=>{const r=pmGet(ip,m);return (r.inp&&r.inp[id])||{}};
 function hourRate(ip,m,e){
   const r=nz(e.rate);if(r>0)return r;
-  const sh=shareOf(e),hpd0=nz(e.hpd)||8,ok=okladOf(e,ip.year,m)/sh,hpd=hpd0/(e.wtime==='pday'?sh:1);
+  const sh=shareOf(e),hpd0=nz(e.hpd)||8,ok=okladOf(e,ip.year,m)/sh,hpd=hpd0/(e.wtime==='pday'||(sh<1&&e.wtime!=='pweek'&&hpd0<=8*sh+0.5)?sh:1);
   if(!(ok>0)){return nz(e.dayRate)>0?r2(nz(e.dayRate)/hpd0*1e4)/1e4:0}
   const ah=nz(S.params.avgHours);if(ah>0)return ok/ah;
   {const hb=(ip.settings||{}).hrBase;if(hb==='year'||hb==='quarter'){const a=hb==='year'?1:Math.floor((m-1)/3)*3+1,b=hb==='year'?12:a+2;let H=0;for(let mm=a;mm<=b;mm++)H+=normHrs(ip,mm,hpd);return H>0?ok*(b-a+1)/H:0}}
@@ -12363,7 +12365,7 @@ function senInfo(ip,m,e){
   return {on:true,years:y,pct:man?nz(I.sen):pct,man,auto:pct}
 }
 function empCalc(ip,m,e){
-  const p=PP(ip),rec=pmGet(ip,m),nd=normDays(ip,m),w=workedDays(ip,m,e.id),ok=okladOf(e,ip.year,m);
+  const p=PP(ip),rec=pmGet(ip,m),nd=normDaysE(ip,m,e),w=workedDays(ip,m,e.id),ok=okladOf(e,ip.year,m);
   const I=inpOf(ip,m,e.id),sys=e.sys||'oklad',hpd=nz(e.hpd)||8,sumT=e.tmode==='sum';
   const lines=[],warn=[];
   {const ym=mkey(ip.year,m);if(e.hire&&ym<e.hire.slice(0,7))warn.push('Месяц раньше даты приёма на работу ('+dmy(e.hire)+'): проверьте начисления.');if(e.dismDate&&ym>e.dismDate.slice(0,7))warn.push('Работник уволен '+dmy(e.dismDate)+': в этом месяце начислять нечего, кроме выплат при увольнении.')}
@@ -19364,6 +19366,7 @@ function docImportPreview(docs){
   if(Q){const d0=docs[0],ipx=cur();if(d0._orig&&(ipx.docs||[]).some(x=>x.esch===d0._orig||(x.date===d0.date&&String(x.no)===String(d0.no)&&(x.supplier||'')===(d0.supplier||'')))){Q.skipped++;Q.dup++;return docQNext()}}
   dfCssEnsure();  const ip=cur(),nom=ip.nom=ip.nom||{},root=$('#modalRoot');
   const names=[...new Set(docs.flatMap(d=>d.lines.map(l=>l.name)))];
+  try{docs.forEach(d=>d.lines.forEach(l=>{const k=dtKey(l.name);if(!nom[k]&&!d.ruDoc){const c=eschCls(l.name,{sup:d.supplier,unit:l.unit});if(c.t==='svc'&&c.n)nom[k]='svc'}}))}catch(e){}
   const CTX={goods:'goods',sum:'goods',raw:'raw',mbp:'mbp',os:'os'},CTXN={goods:'Товары',sum:'Суммовой учёт',raw:'Сырьё',mbp:'Малоценные',os:'Основные средства'},ctx0=CTX[ui.bk]||'',ctx=docs[0]&&docs[0]._orig?'':ctx0;
   const defT=ctx0||(ip.settings.actTrade&&!ip.settings.hasRaw?'goods':'raw');
   const hasTtn=docs.some(d=>d.ttn||d.lines.some(l=>l.priceGross!=null));
@@ -19412,7 +19415,7 @@ function docImportPreview(docs){
     if(f.cur.value!=='BYN'&&!(num(f.rate.value)>0)){toast('Укажите курс НБ РБ');return}
     const pre=fresh.map(d=>docWarn({dtype:d.dk||f.dk.value,lines:d.lines.map(l=>({type:tmap[l.name]}))})).filter(w=>w.length)[0];
     if(pre&&!confirm('Предупреждение: '+pre[0]+'\n\nВсё равно загрузить?'))return;
-    const whAll=new Set();fresh.forEach(d=>{const x={id:uid(),dtype:d.dk||f.dk.value,date:d.date,no:d.no,supplier:d.supplier,ct:d.ct||'',mbpWr:'yes',pays:[],lines:d.lines.map(l=>Object.assign({},l,{type:tmap[l.name],price:l.priceGross!=null?(gross?l.priceGross:l.priceNet):l.price,vinc:l.priceGross!=null?gross:undefined,name:l._nn||l.name}))};if(f.cur.value!=='BYN'){const rt=num(f.rate.value),sc=num(f.scale.value)||1;x.cur=f.cur.value;x.rate=rt;x.scale=sc;x.rateDate=f.rdate.value||x.date;x.lines=x.lines.map(l=>Object.assign({},l,{pc:l.price,price:Math.round(l.price*rt/sc*1e6)/1e6},l.vat!=null?{vat:r2(l.vat*rt/sc)}:{}))}
+    const whAll=new Set();fresh.forEach(d=>{const x={id:uid(),dtype:d.dk||f.dk.value,date:d.date,no:d.no,supplier:d.supplier,ct:d.ct||'',mbpWr:'yes',pays:[],lines:d.lines.map(l=>Object.assign({},l,{type:tmap[l.name],price:l.priceGross!=null?(gross?l.priceGross:l.priceNet):l.price,vinc:l.priceGross!=null?gross:undefined,name:l._nn||l.name}))};if(/^(nakl|sf)$/.test(x.dtype)&&x.lines.length&&x.lines.every(l=>l.type==='svc'))x.dtype='act';if(f.cur.value!=='BYN'){const rt=num(f.rate.value),sc=num(f.scale.value)||1;x.cur=f.cur.value;x.rate=rt;x.scale=sc;x.rateDate=f.rdate.value||x.date;x.lines=x.lines.map(l=>Object.assign({},l,{pc:l.price,price:Math.round(l.price*rt/sc*1e6)/1e6},l.vat!=null?{vat:r2(l.vat*rt/sc)}:{}))}
     const o=oldOf(d);if(o){x.pays=(o.pays||[]).slice();docRemove(ip,o.id);ip.docs=ip.docs.filter(y=>y.id!==o.id);replaced++}
     if(f.payMode.value==='doc')x.pays=[{date:x.date,sum:docTotal(x),doc:DK[x.dtype]+' (подтверждает оплату)'}];
     {const mo=MM.get(d);if(mo&&DEC.get(d)==='link'){x.pays=[{id:uid(),date:mo.date,sum:r2(Math.min(docTotal(x),+mo.sum||0)),doc:'п/п '+(mo.payNo||mo.docNo||'б/н')+' (выписка, расход уже внесён в журнал)',bankKey:mo.bankKey||'',opId:mo.id,noOp:true}];linked++}}
@@ -22428,7 +22431,7 @@ function oklHist(ip,e){
   L.forEach(x=>{rows.push({d:x.d||x.ym+'-01',ym:x.ym,sum:+x.sum,base:x.base||'',delta:prev>0?+x.sum-prev:0,pct:prev>0?(+x.sum-prev)/prev*100:0});prev=+x.sum});
   return rows;
 }
-const WK_B=[['','Не выбрано',0,''],['std','Обычный режим: 40 часов в неделю',0,'Нормальная продолжительность рабочего времени, 8 часов в день при пятидневной неделе.'],['u16','Работник от 14 до 16 лет',24,'Сокращённая неделя 24 часа. Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу и документам о возрасте.'],['u18','Работник от 16 до 18 лет',35,'Сокращённая неделя 35 часов. Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу.'],['inv','Инвалид I или II группы',35,'Сокращённая неделя не более 35 часов по медицинскому заключению (ИПРА). Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу.'],['harm','Работа с вредными условиями труда',35,'Сокращённая неделя не более 35 часов для занятых на работах, где это предусмотрено перечнем и результатами аттестации рабочих мест. Сверьте, подпадает ли ваша должность.'],['own','По соглашению сторон, оклад полностью',0,'Наниматель сам вводит сокращённый режим и сохраняет оклад полностью. Выберите недельную норму в поле выше. Закрепите режим в трудовом договоре или дополнительном соглашении.'],['prop','По соглашению сторон, оплата пропорционально',0,'Неполное рабочее время с оплатой пропорционально отработанному. Долю ставки задайте в карточке («Изменить надбавки, удержания, контракт»).'],['act','Особый режим по акту (педагоги, медицинские работники и др.)',0,'Нормы для таких категорий устанавливаются отдельными актами. Выберите недельную норму вручную по действующему акту и сверьте её.']];
+const WK_B=[['','Не выбрано',0,''],['std','Обычный режим: 40 часов в неделю',0,'Нормальная продолжительность рабочего времени, 8 часов в день при пятидневной неделе.'],['u16','Работник от 14 до 16 лет',24,'Сокращённая неделя 24 часа. Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу и документам о возрасте.'],['u18','Работник от 16 до 18 лет',35,'Сокращённая неделя 35 часов. Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу.'],['inv','Инвалид I или II группы',35,'Сокращённая неделя не более 35 часов по медицинскому заключению (ИПРА). Заработок сохраняется в полном размере. Сверьте по Трудовому кодексу.'],['harm','Работа с вредными условиями труда',35,'Сокращённая неделя не более 35 часов для занятых на работах, где это предусмотрено перечнем и результатами аттестации рабочих мест. Сверьте, подпадает ли ваша должность.'],['own','По соглашению сторон, оклад полностью',0,'Наниматель сам вводит сокращённый режим и сохраняет оклад полностью. Выберите недельную норму в поле выше. Закрепите режим в трудовом договоре или дополнительном соглашении.'],['prop','По соглашению сторон, оплата пропорционально',0,'Неполное рабочее время с оплатой пропорционально отработанному. Долю ставки выберите выше.'],['act','Особый режим по акту (педагоги, медицинские работники и др.)',0,'Нормы для таких категорий устанавливаются отдельными актами. Выберите недельную норму вручную по действующему акту и сверьте её.']];
 function empTerms(ip,e){
   const sc=schOf(ip,e.sch),m=ui.pm||new Date().getMonth()+1,P=schPer(ip,m,e),pn=(SCH_P.find(x=>x[0]===P.k)||SCH_P[0])[1];
   const allow=(e.allow||[]).filter(a=>nz(a.v)>0).map(a=>esc(a.n||'надбавка')+': '+(a.k==='pct'?String(a.v).replace('.',',')+'%':fmt(nz(a.v))+' руб.')).join('<br>')||'нет';
@@ -22443,11 +22446,12 @@ function empTerms(ip,e){
   return `<div class="card w" style="margin:8px 0"><b>Условия оплаты труда</b>
   <div class="hint" style="margin:4px 0">Выберите систему оплаты, график и режим учёта времени. Изменения сразу попадают в табель и расчёт зарплаты.</div>
   <label>Система оплаты труда</label>${sel('sys',Object.entries(SYS).map(([k,v])=>[k,v.t]),sy)}
-  <div class="two">${rateF}${inp('hpd','Часов в рабочем дне',e.hpd||8,'8')}</div>
+  ${window.shUi86(ip,e)}
+  ${sy==='oklad'?'':`<div class="two">${rateF}<div></div></div>`}
   <label>Основание режима работы</label>${sel('wb',WK_B.map(x=>[x[0],x[1]]),e.wkB||'')}
   <div class="hint">${esc((WK_B.find(x=>x[0]===(e.wkB||''))||[])[3]||'Выберите основание, и программа подставит подходящую недельную норму. Если вы не знаете, подходит ли вам сокращённый режим, начните с этого списка.')}</div>
-  <label>Режим рабочего времени (недельная норма)</label>${sel('wk',[['','40 часов в неделю, 8 часов в день'],['39','39 часов в неделю'],['36','36 часов в неделю'],['35','35 часов в неделю'],['30','30 часов в неделю, 6 часов в день'],['24','24 часа в неделю']].concat([30,36,39,35,24].includes(+e.wkH)||!(e.wkH>0)?[]:[[String(e.wkH),String(e.wkH).replace('.',',')+' ч в неделю']]),e.wkH>0?String(e.wkH):'')}
-  <div class="hint">Если в организации установлена сокращённая неделя (например, 6 часов в день вместо 8) и оклад выплачивается полностью, выберите здесь недельную норму. Норма месяца считается от неё, а не от 8 часов, поэтому недоработки при полном рабочем дне по режиму нет и оклад не уменьшается. Если работник принят на неполное время с оплатой пропорционально, ставку задайте в карточке («Изменить надбавки, удержания, контракт»). Норма месяца по режиму: <b>${String(r2(normHrs(ip,ui.pm||new Date().getMonth()+1,hpdOf(e)))).replace('.',',')} ч</b>.</div>
+  <label>Недельная норма полной ставки</label>${sel('wk',[['','40 часов в неделю, 8 часов в день'],['39','39 часов в неделю'],['36','36 часов в неделю'],['35','35 часов в неделю'],['30','30 часов в неделю, 6 часов в день'],['24','24 часа в неделю']].concat([30,36,39,35,24].includes(+e.wkH)||!(e.wkH>0)?[]:[[String(e.wkH),String(e.wkH).replace('.',',')+' ч в неделю']]),e.wkH>0?String(e.wkH):'')}
+  <div class="hint">Если в организации установлена сокращённая неделя (например, 6 часов в день вместо 8) и оклад выплачивается полностью, выберите здесь недельную норму. Норма месяца считается от неё, а не от 8 часов, поэтому недоработки при полном рабочем дне по режиму нет и оклад не уменьшается. Если работник принят на неполное время с оплатой пропорционально, выберите долю ставки выше, а здесь оставьте норму полной ставки. Норма месяца этого работника: <b>${String(r2(normHrs(ip,ui.pm||new Date().getMonth()+1,hpdOf(e))*(e.wtime==='pweek'?shareOf(e):1))).replace('.',',')} ч</b>.</div>
   <label>Постоянная премия</label><div class="two">${sel('bonK',[['pct','в процентах от тарифной части'],['sum','фиксированная сумма, руб.']],e.bonK||'pct')}${inp('bonV','Размер (0 или пусто: нет премии)',e.bonV,'0')}</div>
   <div class="hint">Премия подставляется в расчёт каждого месяца автоматически и попадает в приказ о начислении. Если размер на какой-то месяц изменён приказом руководителя, впишите новый в поле «Премия на этот месяц» на вкладке «Начисление зарплаты».</div>
   <label>Как считать стоимость часа для сверхурочных, ночных и праздничных доплат</label>${selS('hrBase',[['','оклад ÷ норма часов текущего месяца'],['quarter','оклад ÷ среднемесячная норма часов квартала'],['year','оклад ÷ среднемесячная норма часов календарного года']],(ip.settings||{}).hrBase||'')}
@@ -23078,6 +23082,7 @@ function empForm(e){
    g('pdt').addEventListener('change',()=>{if(/иностран|вид на жительство|временное|беженц/.test(g('pdt').value)){const c=f.querySelector('[name=cat][value=fgn]');if(c)c.checked=true}})}
   $('#ef').sys.addEventListener('change',syncSys);syncSys();setTimeout(()=>{try{jtSync()}catch(x){}},0);
   const jtSync=()=>{const f=$('#ef'),jt=f.jtype.value,x=f.share.value==='x',sh=x?nz(f.shareO.value):+f.share.value;
+    if(sh>0&&sh<1&&f.wtime.value==='full')f.wtime.value='pday';else if(sh===1&&f.wtime.value!=='full')f.wtime.value='full';
     $('#shO').style.display=x?'':'none';
     if(f.wtime.value==='pday'&&sh>0&&sh<1){if(!f.hpd.value||f.hpd.dataset.auto||+num(f.hpd.value)===8){f.hpd.value=String(Math.round(8*sh*100)/100).replace('.',',');f.hpd.dataset.auto='1'}}
     else if(f.hpd.dataset.auto){f.hpd.value='8';delete f.hpd.dataset.auto}
@@ -23095,7 +23100,7 @@ function empForm(e){
       if(d&&Math.abs(h*d-exp)>0.05)tx='<b style="color:#b00020">'+tx+' Время не соответствует доле ставки: измените часы работы или долю ставки.</b>';
       H.innerHTML=tx;f.hpd.value=fx(h)}
      else H.innerHTML='Укажите время начала и окончания работы, обед вычитается из рабочего времени. При доле ставки '+shK(sh)+' в неделю положено '+fx(exp)+' ч'+(d?' ('+fx(exp/d)+' ч в день)':'')+'.'}
-    const ok=nz(f.oklad.value),op=$('#okPrev');if(op)op.textContent=ok>0&&sh>0&&sh<1?'К начислению за полный месяц при доле '+shK(sh)+': '+fmt(ok*sh)+' руб.':''};
+    const ok=nz(f.oklad.value),op=$('#okPrev');if(op)op.textContent=ok>0&&sh>0&&sh<1?'К начислению за полный месяц при доле '+shK(sh)+': '+fmt(ok*sh)+' руб.'+(+cur().year&&ok<(minWageOf(+cur().year,12)||0)?' Оклад на полную ставку ниже минимальной зарплаты: впишите сюда оклад за полную ставку, а не за долю.':''):''};
   $('#ef').jtype.addEventListener('change',()=>{$('#ef').mainJob.checked=$('#ef').jtype.value==='main';jtSync()});
   ['share','shareO','wtime','remote','oklad','wst','wen','bst','ben','wdays'].forEach(n=>{$('#ef').elements.namedItem(n).addEventListener(n==='shareO'||n==='oklad'?'input':'change',jtSync)});
   const alw=$('#alw'),hld=$('#hld');
@@ -23182,6 +23187,7 @@ function schHours(ip,sc,y,m,d,e){
     if(holSet(m,y).has(d)||c.off.includes(iso))return 0;
     let h=p[(new Date(y,m-1,d).getDay()+6)%7];
     if(!h&&c.work.includes(iso))h=Math.max(...p);
+    if(h>0&&e&&e.wtime==='pday'&&shareOf(e)<1&&h>hpdOf(e))h=r2(h*shareOf(e));
     if(h>0&&preHolDay(ip,m,d))h=Math.max(0,h-1);
     return h;
   }
@@ -23403,14 +23409,14 @@ function payTabel(ip){
       const hx=dayH(ip,m,e.id,d),hv=dayHours(ip,m,e,d);
       cells+=`<button type="button" class="dc c${c} ${ov||hx?'ov':''}" data-act="day" data-id="${e.id}" data-d="${d}">${d}<small>${c}</small><small style="font-size:9px;opacity:.8">${hv>0?String(hv).replace('.',','):''}${hx&&nz(hx.o)>0?'+':''}</small></button>`}
     const TS=tabSum(ip,m,e),nH=r2(normHrs(ip,m,hpdOf(e)));
-    h+=`<div class="doc"><h3>${esc(e.fio)}</h3>${schLine(ip,m,e)}${hrEdit(ip,m,e)}<div class="hint">Отработано ${workedDays(ip,m,e.id)} из ${normDays(ip,m)} рабочих дней · ${fmt(TS.h+TS.o+TS.v).replace(/,00$/,'')} ч (по графику ${hpdOf(e)} ч в день, ${shTxt(shareOf(e))}; норма месяца ${String(nH).replace('.',',')} ч)</div>${TS.o>0||TS.n>0||TS.v>0?`<div class="hint">Из них: сверхурочно ${TS.o} ч · в ночное время ${TS.n} ч · в праздники и выходные ${TS.v} ч. Эти часы автоматически попадают в доплаты на вкладке «Начисление зарплаты», если вы не ввели их там вручную.</div>`:''}<div class="cal">${cells}</div></div>`;
+    h+=`<div class="doc"><h3>${esc(e.fio)}</h3>${schLine(ip,m,e)}${hrEdit(ip,m,e)}<div class="hint">Отработано ${workedDays(ip,m,e.id)} из ${normDaysE(ip,m,e)} рабочих дней · ${fmt(TS.h+TS.o+TS.v).replace(/,00$/,'')} ч (по графику ${hpdOf(e)} ч в день, ${shTxt(shareOf(e))}; норма месяца ${String(nH).replace('.',',')} ч)</div>${TS.o>0||TS.n>0||TS.v>0?`<div class="hint">Из них: сверхурочно ${TS.o} ч · в ночное время ${TS.n} ч · в праздники и выходные ${TS.v} ч. Эти часы автоматически попадают в доплаты на вкладке «Начисление зарплаты», если вы не ввели их там вручную.</div>`:''}<div class="cal">${cells}</div></div>`;
   });
   return h;
 }
 const PIECE_HELP=`<details class="whyd"><summary>Как считается сдельная оплата (пример)</summary><div class="hint" style="margin-top:4px">Сдельный заработок = сумма по операциям: количество × расценка. Расценка = часовая тарифная ставка ÷ часовая норма выработки (или ставка × норма времени на единицу), ст. 88 ТК. Пример: ставка 5 руб. в час, норма 10 изделий в час, расценка 0,50 руб.; изготовлено 1 200 изделий, заработок 600 руб. Как вносить: нажмите «+ Операция», впишите название, количество и расценку (калькулятор расценки ниже).<br><br>Сдельно-премиальная: к заработку добавляется премия в процентах (процент указывается в карточке работника или вносится здесь). Сдельно-прогрессивная: выработка в пределах нормы оплачивается по расценке, сверх нормы по повышенной (расценка × коэффициент из карточки работника); в строке операции укажите норму.<br><br>Табель на сдельный заработок не влияет: платят за фактическую выработку. Табель нужен для отпускных, больничных и доплат.</div></details>`;
 const accGrp=t=>({salary:['pay','Оплата труда'],pbon:['pay','Премия к сдельному'],comm:['pay','Комиссионные'],contr:['pay','Контракт'],allow:['dop','Надбавка'],night:['dop','Доплата'],hol:['dop','Доплата'],over:['dop','Доплата'],travc:['trv','Разъездной характер'],travx:['trv','Разъездной характер'],bonus:['bon','Премия'],mat:['soc','Материальная помощь'],matd:['soc','Матпомощь (смерть)'],gift:['soc','Подарки'],vouch:['soc','Путёвка'],vouchk:['soc','Путёвка ребёнку'],sev:['soc','Выходное пособие'],pers:['soc','Компенсация'],other:['bon','Прочая выплата'],vac:['vac','Отпускные'],sick:['sck','Больничный'],trip:['trp','Командировка'],tripx:['trp','Суточные'],avg:['trp','Средний заработок'],comp:['vac','Компенсация отпуска']}[t]||['pay','Начисление']);
 function inpPanel(ip,m,e,r,part){
-  const I=inpOf(ip,m,e.id),sys=e.sys||'oklad',hpd=nz(e.hpd)||8,sumT=e.tmode==='sum',w=workedDays(ip,m,e.id),nd=normDays(ip,m);
+  const I=inpOf(ip,m,e.id),sys=e.sys||'oklad',hpd=nz(e.hpd)||8,sumT=e.tmode==='sum',w=workedDays(ip,m,e.id),nd=normDaysE(ip,m,e);
   const f=(k,l,ph)=>`<div><label>${l}</label><input data-inp="${k}" data-emp="${e.id}" inputmode="decimal" value="${esc(I[k]===undefined?'':I[k])}" placeholder="${esc(ph||'')}"></div>`;
   const pair=a=>a.map((x,i)=>i%2?'':`<div class="two">${x}${a[i+1]||'<div></div>'}</div>`).join('');
   const mainF=[];
@@ -35364,12 +35370,20 @@ function eschParse(text,fname){
 window.eschCodes=function(a,b){const f=x=>{const s=String(x==null?'':x).replace(/[\s.]/g,'');return /^\d{4,10}$/.test(s)&&!/^0+$/.test(s)?s:''};let tn=f(a),ok=f(b);if(tn&&tn.length===5){ok=ok||tn;tn=''}if(tn&&tn===ok)ok='';return {tn,ok}};
 /* услуга или товар: название, коды, документ-основание. t: 'svc' | 'goods' | '' (признаков мало) */
 const W0='(^|[^а-яё])',SVW=new RegExp(W0+'(услуг|работ[аыу]?($|[^а-яё])|выполнен|оказан|ремонт(?!н)|обслуживани|техобслуж|аренд|субаренд|консультац|консультир|абонентск|абонемент|абонплат|плата за|вознагражден|комисси|эквайринг|процессинг|интернет($|[^а-яё-])|доступ к|(связь|связи)($|[^а-яё])|телефонн|трафик|хостинг|домен|размещени|доставк|перевоз|экспедир|пересылк|почтов|вывоз|обращение с|захоронени|твердые коммунальн|тко($|[^а-яё])|охран|страхов|обучени|семинар|подписк|лицензи|сопровождени|техническ[а-яё]* поддержк|техподдержк|коммунальн|возмещени|содержани|эксплуатац|уборк|стирк|химчистк|монтаж|установк|настройк|наладк|диагностик|поверк|испытани|сертификац|декларирован|экспертиз|оценк|юридическ|нотариальн|бухгалтерск|аудит|медосмотр|медицинск[а-яё]* осмотр|дезинфекци[яиюе]($|[^а-яё])|дератизац|инкассац|ведение сч|расчетно-кассов|расчётно-кассов|рко($|[^а-яё])|предоставлени|госпошлин|проживани|проезд|парковк|мойка авт|шиномонтаж|техосмотр|изготовление|печать|разработк|публикац|реклама($|[^а-яё])|обработка|лаборатор|исследовани|прав[оа]? (использ|пользов)|(sms|смс)($|[^а-яёa-z]))','i'),
- ENW=/тепл(ов[а-яё]*|о)\s*(энерги|снабж)|теплоснабж|отоплени|электр(ическ[а-яё]*\s*|о)энерги|электроснабж|водоснабж|водоотвед|канализац|горяч[а-яё]* вод[аыуе]|холодн[а-яё]* вод[аыуе]|газоснабж|природн[а-яё]* газ/i;
-window.eschCls=function(name,o){o=o||{};const n=String(name||''),b=String(o.basis||''),nk=/накладн|ттн|тн-?\s?2|товарно/i.test(b),ak=/(^|[^а-яё])акт/i.test(b)&&!/при[её]ма?\s?-?\s?передач/i.test(b)&&!nk;
-  if(ENW.test(n))return {t:'svc',why:'энергия, вода, коммунальные услуги'};
+ ENW=/тепл(ов[а-яё]*|о)\s*(энерги|снабж)|теплоснабж|отоплени|(^|[^а-яё])энерги[яиюей]+($|[^а-яё])|электр(ическ[а-яё]*\s*|о)энерги|эл\.?\s*\/?\s*энерги|электричеств|электроснабж|водоснабж|водоотвед|водопотреблен|канализац|(сточн[а-яё]*|горяч[а-яё]*|холодн[а-яё]*|техническ[а-яё]*)\s+вод[аыуе]|вод[аыуе]\s+(горяч|холодн|сточн|техническ)|подогрев\s+вод|газоснабж|природн[а-яё]*\s+газ|газ\s+природн|транспортировк[а-яё]*\s+газ|(^|[^а-яё])(стоки|гвс|хвс)($|[^а-яё])/i,
+ /* просто «Вода», «Газ»: услуга, если это не бутылка, баллон или топливо */
+ WGS=/^\s*(питьев[а-яё]*\s+)?(вода|газ)(\s+питьев[а-яё]*)?\s*([,(.;].*|за\s.*|по\s.*|\d.*)?$/i,WGN=/бутил|бутыл|кулер|минерал|газирован|негаз|дистил|туалет|мицел|термал|парфюм|баллон|сжижен|свароч|углекисл|аргон|пропан|(^|[^а-яё])(\d+([.,]\d+)?)\s*л($|[^а-яё])/i,
+ SV2=new RegExp(W0+'(тех\\.?\\s*обслуж|технич\\.?\\s*обсл|замена|балансировк|развал|регулировк|заправка картридж|восстановлени[ея]|покраска|пошив|сборка|погрузк|разгрузк|погрузо|хранени[ея]|дезинсекц|химическ[а-яё]* чистк|чистка|оформление|регистрац|участие в|капремонт|расшифровк|калибровк|метрологическ|промывк|опрессовк|обслуж)','i'),
+ TOW=/(^|[^А-Яа-яЁё])(ТО|Т\/О|Т\.О\.)(\s?-?\s?\d|[^А-Яа-яЁё]|$)/,
+ UTL=/водоканал|энергосбыт|(гомель|минск|брест|витебск|гродно|могил[её]в)энерго|(^|[^а-яё])[а-яё]*(облгаз|горгаз|райгаз)|мингаз|теплосет|теплоэнерго|жилкомхоз|жкх|жрэу|жэу|жилищн|коммунальник|горэлектро|спецкоммунтранс|спецавтохоз|белтелеком|товарищество собственников/i;
+/* o: tn, ok (коды), basis (основание), sup (поставщик), unit (единица). n: признак взят из названия или поставщика */
+window.eschCls=function(name,o){o=o||{};const n0=String(name||''),n=n0.replace(/(^|[^а-яё])для\s+[^,;()]*/gi,'$1'),b=String(o.basis||''),nk=/накладн|ттн|тн-?\s?2|товарно/i.test(b),ak=/(^|[^а-яё])акт/i.test(b)&&!/при[её]ма?\s?-?\s?передач/i.test(b)&&!nk,ut=UTL.test(String(o.sup||''));
+  if(ENW.test(n)||(WGS.test(n)&&!WGN.test(n0)&&(ut||!/питьев/i.test(n)||/м3|м³|куб/i.test(String(o.unit||'')))))return {t:'svc',n:1,why:'вода, энергия, газ, отопление: коммунальные услуги'};
+  if(ut&&!nk)return {t:'svc',n:1,why:'поставщик коммунальных услуг или связи'};
   if(ak)return {t:'svc',why:'основание: акт выполненных работ (услуг)'};
   if(o.tn)return {t:'goods',why:'в ЭСЧФ указан код товара (ТН ВЭД '+o.tn+')'};
-  if(SVW.test(n))return {t:'svc',why:'по названию это услуга или работа'};
+  if(SVW.test(n)||SV2.test(n))return {t:'svc',n:1,why:'по названию это услуга или работа'};
+  if(TOW.test(n))return {t:'svc',n:1,why:'техническое обслуживание (ТО)'};
   if(nk)return {t:'goods',why:'основание: накладная'};
   if(o.ok)return {t:'svc',why:'в ЭСЧФ указан код услуги (ОКЭД '+o.ok+')'};
   return {t:'',why:''}};
@@ -35378,7 +35392,7 @@ function eschToDoc(o){
   const lines=[],kdB=o._kd||(o.docs||[]).map(x=>x.kind).filter(Boolean).join('; ');
   o.lines.forEach(L=>{
     const q=isFinite(L.cnt)?L.cnt:1,net=isFinite(L.cost)?L.cost:(isFinite(L.price)?L.price*q:0);
-    const cd=eschCodes(L.code,L.oced),cl=eschCls(L.name,{tn:cd.tn,ok:cd.ok,basis:kdB}),svc0=cl.t?cl.t==='svc':!(L.cnt>0);
+    const cd=eschCodes(L.code,L.oced),cl=eschCls(L.name,{tn:cd.tn,ok:cd.ok,basis:kdB,sup:o.pName,unit:L.unit}),svc0=cl.t?cl.t==='svc':!(L.cnt>0);
     const ln={name:L.name,unit:L.unit||(svc0?'усл.':'шт.'),qty:q,price:r6(net/q)};
     if(L.sv>0.004&&isFinite(L.cv)){ln.priceNet=r6(net/q);ln.priceGross=r6(L.cv/q);ln.vat=Math.round(L.sv*100)/100;ln.vr=isFinite(L.rate)&&L.rate>0?L.rate:Math.round(L.sv/net*100);ln.price=ln.priceGross}
     else ln.vr=0;
@@ -41225,8 +41239,8 @@ try{(function(){
 const E=x=>typeof esc==='function'?esc(x):String(x==null?'':x);
 const KL={inc:'Доход',exp:'Расход по деятельности',inc_other:'Поступление не доход',exp_other:'Прочий расход (не в книгу)'};
 function find(ip,key){return {ops:(ip.ops||[]).filter(o=>o.bankKey===key),st:(ip.settle||[]).filter(e=>e.bankKey===key)}}
-window.bnRow=function(ip,m){if(!m.key||m.src!=='bank')return '';const f=find(ip,m.key);
-  const stt=f.ops.length?'В журнале: '+(KL[f.ops[0].kind]||f.ops[0].kind)+(f.ops.length>1?' (записей '+f.ops.length+')':'')+(f.st.length?'; в расчётах: '+E(f.st[0].party):''):(f.st.length?'Только в расчётах: '+E(f.st[0].party):'Не внесена в журнал');
+window.bnRow=function(ip,m){if(m.src==='tr')return `<div class="noprint" style="flex:0 0 100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><small style="color:#6a6552;flex:1 1 180px">Временная строка: заменится настоящей, когда загрузите выписку этого счёта</small><button type="button" class="link" data-trdel="${E(m.id)}">Убрать</button></div>`;if(!m.key||m.src!=='bank')return '';const f=find(ip,m.key);
+  const stt=f.ops.length?'В журнале: '+(KL[f.ops[0].kind]||f.ops[0].kind)+(f.ops.length>1?' (записей '+f.ops.length+')':'')+(f.st.length?'; в расчётах: '+E(f.st[0].party):''):(f.st.length?'Только в расчётах: '+E(f.st[0].party):m.cat==='own'?'Перевод между своими счетами: не доход и не расход, в журнал не вносится':'Не внесена в журнал');
   return `<div class="noprint" style="flex:0 0 100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><small style="color:#6a6552;flex:1 1 180px">${stt}</small><span style="color:#8a6d00;font-weight:700;font-size:18px;line-height:1">›</span><button type="button" data-bn="edit" data-key="${E(m.key)}" style="display:none" tabindex="-1">Изменить</button></div>`};
 function movOf(ip,key){const F=finOf(ip);return F.mv.find(m=>m.key===key)}
 function moveForm(ip,key){const m=movOf(ip,key);if(!m)return;const f=find(ip,key),inc=m.dir==='in';
@@ -47626,10 +47640,13 @@ const _go=bkGo;bkGo=function(){const ip=cur(),R=BNK.rows||[],me0=thisAcc(ip);
   ip.mvIgn=ip.mvIgn||{};ip.mvIgn[x.key]=1;const m=F.mv.find(q=>q.key===x.key);if(m){m.cat='own';if(!m.text)m.text='Перевод между своими счетами'}
   let to=String(x.trTo||''),a=null;if(to[0]==='@')a=cardAcc(ip,to.slice(1),1);else if(to[0]==='#'){a={id:uid(),type:'bank',name:x.trName||'Второй счёт',auto66:1,bank:'',cur:'BYN',num:'',open:0,openDate:''};F.acc.push(a);T.forEach(z=>{if(z!==x&&z.trTo==='#new'&&(z.trName||'')===(x.trName||''))z.trTo=a.id})}else a=F.acc.find(q=>q.id===to);
   if(!a||(m&&m.acct===a.id))return;
+  /* 5185: обе половины перевода уже есть в выписках двух счетов, вторая запись не нужна */
+  if(m&&m.pair&&F.mv.some(q=>q!==m&&q.src!=='tr'&&q.acct===a.id&&(q.key||q.id)===m.pair)){const q=F.mv.find(z=>(z.key||z.id)===m.pair&&z.acct===a.id);q.pair=m.key;q.cat='own';return}
   if(a.card&&!a.own76&&!x.own76&&!x.cr&&issueFor(ip,a.emp,d,x.amt,{bankKey:x.key,purp:'Пополнение корпоративной карты'}))iss++;
-  const h=F.mv.find(q=>q.acct===a.id&&q.dir===(x.cr?'out':'in')&&same(q.sum,x.amt)&&days(q.date,d)<=5&&!q.pair);
+  const h=F.mv.find(q=>q.acct===a.id&&q.src!=='tr'&&q.dir===(x.cr?'out':'in')&&same(q.sum,x.amt)&&days(q.date,d)<=5&&(!q.pair||q.pair===x.key));
   if(h){h.pair=x.key;h.cat='own';if(m)m.pair=h.key||h.id;if(h.key){ip.mvIgn[h.key]=1;const L=(ip.ops||[]).filter(o=>o.bankKey===h.key&&!o.cd&&!o.docId);if(L.length)h.chk=1}}
   else{F.mv.push({id:uid(),acct:a.id,date:d,dir:x.cr?'out':'in',sum:x.amt,text:'Перевод между своими счетами, ждёт выписки',cp:'',doc:x.o.doc||'',src:'tr',pair:x.key,cat:'own',key:''});if(m)m.pair='tr';mir++}});
+ try{window.trFix85&&window.trFix85(ip)}catch(e){}
  if(T.length||I.length){save();render(true)}}catch(e){console.warn('5166 go',e)}return r};
 /* счёт, заведённый при переводе без номера, узнаётся по банку, когда приходит его выписка */
 const _fc=finCheck;finCheck=function(ip,I,R){const r=_fc.apply(this,arguments);try{if(r.acc||BNK.acct==='__new'||!I.acc)return r;const F=finOf(ip),C=F.acc.filter(a=>a.type==='bank'&&!a.card&&!a.num&&F.mv.some(m=>m.acct===a.id&&m.src==='tr')&&!F.stm.some(s=>s.acct===a.id));if(!C.length)return r;
@@ -48436,8 +48453,9 @@ const defG=ip=>ip.settings&&ip.settings.actTrade&&!ip.settings.hasRaw?'goods':'r
 const guessG=(ip,l)=>{try{const g=advGuess(l.name,docLine(l),l.qty),t=g&&g.sure&&ADV_KT[g.k];if(t==='mbp'||t==='raw')return defG(ip)==='goods'&&t==='raw'?'goods':t}catch(e){}return defG(ip)};
 /* строки документов из ЭСЧФ, собранные по наименованию */
 function scan(ip){const G=new Map(),ok=ip.nomOk||{};
-  (ip.docs||[]).forEach(d=>{if(!d.esch)return;const b=basis(d);(d.lines||[]).forEach((l,i)=>{if(!DT[l.type]||l.type==='skip')return;
-    const c=eschCls(l.name,{tn:l.tn,ok:l.ok,basis:b||(d.dtype==='act'&&l.type!=='svc'?'акт':'')}),k0=dtKey(l.name);let to=l.type;
+  (ip.docs||[]).forEach(d=>{const isE=!!d.esch;if(!isE&&(d.src!=='xl'||d.advId||d.accRep))return;const b=basis(d);(d.lines||[]).forEach((l,i)=>{if(!DT[l.type]||l.type==='skip')return;
+    const c=eschCls(l.name,{tn:l.tn,ok:l.ok,basis:isE?b||(d.dtype==='act'&&l.type!=='svc'?'акт':''):'',sup:d.supplier,unit:l.unit}),k0=dtKey(l.name);let to=l.type;
+    if(!isE&&!(c.t==='svc'&&c.n&&l.type!=='svc'&&l.type!=='os'&&ok[k0]!==l.type))return;
     if(ok[k0]!==l.type){if(c.t==='svc'&&l.type!=='svc'&&l.type!=='os')to='svc';else if(c.t==='goods'&&l.type==='svc')to=guessG(ip,l)}
     const key=k0+'|'+l.type+'|'+to,g=G.get(key)||{name:l.name,from:l.type,to,why:c.why,sure:!!c.t,L:[],sum:0,sup:new Set(),bas:new Set()};
     g.L.push([d,i]);g.sum+=docLine(l);if(d.supplier)g.sup.add(d.supplier);if(b)g.bas.add(b);G.set(key,g)})});
@@ -48446,7 +48464,7 @@ function scan(ip){const G=new Map(),ok=ip.nomOk||{};
 function kindFix(d){const L=(d.lines||[]).filter(l=>l.type!=='skip');if(!L.length)return d.dtype;const sv=L.every(l=>l.type==='svc'),no=L.every(l=>l.type!=='svc'),b=basis(d);
   if(sv&&d.dtype==='nakl')return 'act';if(sv&&d.dtype==='sf')return 'act';
   if(no&&d.dtype==='act')return 'nakl';if(!sv&&d.dtype!=='nakl'&&/накладн|ттн|тн-?\s?2|товарно/i.test(b))return 'nakl';return d.dtype}
-const wrongKind=ip=>(ip.docs||[]).filter(d=>d.esch&&kindFix(d)!==d.dtype);
+const wrongKind=ip=>(ip.docs||[]).filter(d=>(d.esch||(d.src==='xl'&&/^(nakl|sf)$/.test(d.dtype)&&(d.lines||[]).every(l=>l.type==='svc'||l.type==='skip')))&&kindFix(d)!==d.dtype);
 const count=ip=>{const S=scan(ip).filter(g=>g.from!==g.to);return {n:S.reduce((a,g)=>a+g.L.length,0),k:wrongKind(ip).length}};
 /* применить: M = Map(документ -> [[номер строки, новый тип]]) */
 function apply(ip,M){const bad=[];let n=0,kd=0;const vio=()=>{try{return new Set(window.tmcVio(ip).map(x=>x.key))}catch(e){return new Set()}};
@@ -48460,14 +48478,14 @@ function apply(ip,M){const bad=[];let n=0,kd=0;const vio=()=>{try{return new Set
     else d.dtype=kindFix(d);
     if(d.dtype!==odt)kd++});
   return {n,kd,bad}}
-function open(note){const ip=cur(),root=document.getElementById('modalRoot'),A=scan(ip),nD=(ip.docs||[]).filter(d=>d.esch).length;
+function open(note){const ip=cur(),root=document.getElementById('modalRoot'),A=scan(ip),nD=(ip.docs||[]).filter(d=>d.esch||d.src==='xl').length;
   const S1=A.filter(g=>g.from!==g.to).sort((a,b)=>b.sum-a.sum),S2=A.filter(g=>g.from===g.to&&!g.sure&&(ip.nomOk||{})[dtKey(g.name)]!==g.from).sort((a,b)=>b.sum-a.sum),S3=A.filter(g=>!S1.includes(g)&&!S2.includes(g)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')),ALL=[...S1,...S2,...S3],wk=wrongKind(ip).length;
-  if(!nD){root.innerHTML='<div class="modal"><div class="sheet"><h2>Проверка видов</h2><p>Документов из ЭСЧФ в этом профиле пока нет.</p><div class="row"><button class="red" data-act="close">Понятно</button></div></div></div>';return}
+  if(!nD){root.innerHTML='<div class="modal"><div class="sheet"><h2>Проверка видов</h2><p>Загруженных документов в этом профиле пока нет.</p><div class="row"><button class="red" data-act="close">Понятно</button></div></div></div>';return}
   const row=g=>{const i=ALL.indexOf(g),b=[...g.bas].map(x=>x.replace(/\s*№.*$/,'')).filter(Boolean)[0]||'';
     return `<div style="padding:8px 0;border-bottom:1px solid #eadfb8"><div style="font-weight:700;font-size:14px">${E(String(g.name).slice(0,140))}</div><div style="font-size:12.5px;color:#555;margin:2px 0 4px">${E([...g.sup].slice(0,2).join(', '))}${g.sup.size>2?' и ещё '+(g.sup.size-2):''} · строк: ${g.L.length} · ${fmt(r2(g.sum))} руб.${b?' · основание: '+E(b):''}<br>Сейчас: <b>${E(DT[g.from])}</b>${g.from!==g.to?'. Признак: '+E(g.why):''}</div><select data-evk="${i}">${Object.keys(DT).filter(k=>k!=='skip'||g.from==='skip').map(k=>`<option value="${k}" ${k===g.to?'selected':''}>${E(DT[k])}</option>`).join('')}</select></div>`};
   const sec=(t,L,h,op)=>L.length?`<details class="noOne" style="margin:10px 0" ${op?'open':''}><summary><b>${t}: ${L.length}</b>${op?'':' <span style="font-size:12.5px;color:#6a5200">нажмите, чтобы раскрыть</span>'}</summary>${h?`<div style="font-size:13px;margin:6px 0">${h}</div>`:''}<div style="max-height:46vh;overflow:auto">${L.map(row).join('')}</div></details>`:'';
   root.innerHTML=`<div class="modal"><div class="sheet" data-evw="1" style="max-width:760px"><h2>Проверка видов: услуги, материалы, накладные</h2>${note?`<p>${E(note)}</p>`:''}
-   <p style="font-size:14px">Проверено документов из ЭСЧФ: ${nD}, за все годы. ${S1.length?'Ниже то, что записано не туда. Посмотрите предложенный вид, при необходимости выберите другой и нажмите «Исправить».':'По наименованиям, кодам и основаниям расхождений не нашлось.'}${wk?' Вид документа (акт или накладная) поправится, документов: '+wk+'.':''}</p>
+   <p style="font-size:14px">Проверено загруженных документов: ${nD}, за все годы. ${S1.length?'Ниже то, что записано не туда. Посмотрите предложенный вид, при необходимости выберите другой и нажмите «Исправить».':'По наименованиям, кодам и основаниям расхождений не нашлось.'}${wk?' Вид документа (акт или накладная) поправится, документов: '+wk+'.':''}</p>
    ${sec('Предлагаю исправить',S1,'',true)}${sec('Мало признаков, проверьте сами',S2,'Здесь по названию, кодам и основанию нельзя уверенно сказать, услуга это или товар.',!S1.length)}${sec('Остальные',S3,'',false)}
    <div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="red" id="evOk">Исправить</button><button type="button" class="ghost" id="evNo">Оставить как есть</button></div></div></div>`;
   root.querySelector('#evNo').onclick=()=>{root.innerHTML=''};
@@ -48489,12 +48507,78 @@ document.addEventListener('change',e=>{const s=e.target;if(!s||!s.closest||!s.cl
 /* подсказка в журнале документов */
 const _dh=docHub;docHub=function(ip){const h=_dh.apply(this,arguments);try{if(typeof h!=='string'||!ui.dh||!['all','in'].includes(ui.dh.g||'all'))return h;
   const A='<button class="link" data-act="dh-fold" data-v="1">',i=h.indexOf(A);if(i<0)return h;const c=count(ip);if(!c.n&&!c.k)return h;const j=h.lastIndexOf('<div',i);
-  return h.slice(0,j)+`<div class="card noprint" style="margin-bottom:8px;border-left:4px solid #D4AF37"><b>Проверьте документы из ЭСЧФ</b><div style="font-size:13px;margin:4px 0 8px">${c.n?'Похоже, записаны не туда строк: '+c.n+' (услуги в материалах или материалы в услугах). ':''}${c.k?'Акт и накладная перепутаны в документах: '+c.k+'.':''}</div><button type="button" class="sm" data-evopen="1">Проверить и исправить</button></div>`+h.slice(j)}catch(e){console.warn('5182',e)}return h};
-HELP_ADD['ЭСЧФ: услуги попали в материалы, накладные в акты']='<p>При загрузке ЭСЧФ приложение само решает, услуга это или товар. Оно смотрит на название (услуга, ремонт, аренда, связь, энергия, комиссия), на коды (ТН ВЭД у товара, ОКЭД у услуги) и на документ-основание (акт или накладная).</p><p><b>Если что-то записано не туда.</b> Загружать файлы заново не нужно. Откройте «Документы» → «Покупки» → «Журнал документов» и нажмите «Проверить и исправить», либо «Загрузить из ЭСЧФ» → «Проверить виды». Откроется список наименований: что записано сейчас и что предлагается. Нажмите «Исправить»: услуги уйдут из книги сырья, материалы появятся в ней, акты и накладные станут на свои места. Оплаты сохранятся.</p><p>Приложение запоминает ваш выбор для каждого названия. Если материал уже списан или товар продан, такой документ не меняется: сначала удалите списание.</p><p>Если выбрать тот же файл ЭСЧФ ещё раз, документы второй раз не появятся, но коды из файла дополнят уже загруженные, и проверка станет точнее.</p>';HELP_ORDER[0][1].push('ЭСЧФ: услуги попали в материалы, накладные в акты');
+  return h.slice(0,j)+`<div class="card noprint" style="margin-bottom:8px;border-left:4px solid #D4AF37"><b>Проверьте загруженные документы</b><div style="font-size:13px;margin:4px 0 8px">${c.n?'Похоже, записаны не туда строк: '+c.n+' (услуги в материалах или материалы в услугах). ':''}${c.k?'Вместо акта стоит накладная или счёт-фактура (или наоборот), документов: '+c.k+'.':''}</div><button type="button" class="sm" data-evopen="1">Проверить и исправить</button></div>`+h.slice(j)}catch(e){console.warn('5182',e)}return h};
+HELP_ADD['ЭСЧФ: услуги попали в материалы, накладные в акты']='<p>При загрузке ЭСЧФ приложение само решает, услуга это или товар. Оно смотрит на название (услуга, ремонт, ТО, аренда, связь, комиссия, вода, газ, электроэнергия, отопление), на поставщика (водоканал, энергосбыт, облгаз), на коды (ТН ВЭД у товара, ОКЭД у услуги) и на документ-основание (акт или накладная).</p><p><b>Если что-то записано не туда.</b> Загружать файлы заново не нужно. Откройте «Документы» → «Покупки» → «Журнал документов» и нажмите «Проверить и исправить», либо «Загрузить из ЭСЧФ» → «Проверить виды». Откроется список наименований: что записано сейчас и что предлагается. Нажмите «Исправить»: услуги уйдут из книги сырья, материалы появятся в ней, акты и накладные станут на свои места. Оплаты сохранятся.</p><p>Если в документе только услуги, он становится актом выполненных работ (услуг), даже если пришёл как счёт-фактура или накладная. Бутилированная вода, газ в баллонах, наборы и фильтры для ТО остаются материалами.</p><p>Приложение запоминает ваш выбор для каждого названия. Если материал уже списан или товар продан, такой документ не меняется: сначала удалите списание.</p><p>Если выбрать тот же файл ЭСЧФ ещё раз, документы второй раз не появятся, но коды из файла дополнят уже загруженные, и проверка станет точнее.</p>';HELP_ORDER[0][1].push('ЭСЧФ: услуги попали в материалы, накладные в акты');
 })()}catch(e){console.warn('5182',e)}
 
 /* 5183: справка */
 try{HELP_ADD['Документы: «Открыть» и «Печать»']='<p>В журнале «Документы» кнопка «Открыть» открывает сам документ: его можно посмотреть и исправить, потом нажать «Сохранить». После сохранения вы возвращаетесь в журнал, печатная форма сама не появляется.</p><p>Нужна печатная форма: нажмите «Печать» рядом с документом или внутри него. Так работают акты, накладные, кассовые ордера, авансовые отчёты и кадровые документы.</p>';HELP_ORDER[0][1].push('Документы: «Открыть» и «Печать»')}catch(e){console.warn('5183',e)}
+
+/* ===== 5185 (3.1191): лишняя временная строка перевода, если обе выписки уже загружены ===== */
+try{(function(){
+const dn=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5),eq=(a,b)=>Math.abs(a-b)<0.005;
+/* t: временная строка, p: половина на другом счёте, r: настоящая строка выписки этого же счёта. Убираем t, только если r не занята другим переводом */
+window.trFix85=function(ip){const F=ip&&ip.fin;if(!F||!Array.isArray(F.mv))return 0;const T=F.mv.filter(m=>m.src==='tr');if(!T.length)return 0;let n=0;const used=new Set(),byK=new Map(F.mv.filter(m=>m.key).map(m=>[m.key,m]));
+ const busy=k=>(ip.ops||[]).some(o=>o.bankKey===k)||(ip.settle||[]).some(o=>o.bankKey===k);
+ T.forEach(t=>{const p=byK.get(t.pair);if(!p)return;
+  const C=F.mv.filter(r=>r!==p&&r.src!=='tr'&&r.key&&!used.has(r)&&r.acct===t.acct&&r.dir===t.dir&&eq(r.sum,t.sum)&&dn(r.date,t.date)<=5&&(p.pair===r.key||r.pair===t.pair||((r.cat==='own'||r.top)&&!busy(r.key)&&(!r.pair||(r.pair==='tr'&&!F.mv.some(z=>z.src==='tr'&&z.pair===r.key&&z.acct!==p.acct))))));
+  if(!C.length)return;const r=C.sort((a,b)=>((p.pair===b.key||b.pair===t.pair)?1:0)-((p.pair===a.key||a.pair===t.pair)?1:0)||dn(a.date,t.date)-dn(b.date,t.date))[0];
+  used.add(r);F.mv=ip.fin.mv=F.mv.filter(z=>z!==t);r.pair=p.key;r.cat='own';p.pair=r.key;p.cat='own';drop(ip,t);n++});
+ return n};
+/* после удаления строки пересчитать сверку выписок этого счёта */
+function drop(ip,t){const F=ip.fin,a=F.acc.find(x=>x.id===t.acct);if(!a)return;F.stm.forEach(s=>{if(s.acct!==a.id)return;if(isFinite(s.close)&&s.after!=null)s.after=r2(finBalAt(ip,a,s.to)-s.close);
+ if(s.diff!=null&&String(s.from)>String(t.date)){const v=r2(s.diff+(t.dir==='out'?-t.sum:t.sum));if(Math.abs(v)<Math.abs(s.diff))s.diff=v}})}
+const _fs=finStmt;finStmt=function(ip){const r=_fs.apply(this,arguments);try{window.trFix85(ip)}catch(e){console.warn('5185',e)}return r};
+let last=0;const _r=render;render=function(){try{const t=Date.now();if(t-last>2000){last=t;const ip=cur(),n=window.trFix85(ip);if(n){save();setTimeout(()=>toast('Убраны лишние строки переводов между своими счетами: '+n+'. Остаток пересчитан.',7000),500)}}}catch(e){console.warn('5185 r',e)}return _r.apply(this,arguments)};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-trdel]');if(!b)return;e.preventDefault();e.stopPropagation();const ip=cur(),t=ip.fin&&ip.fin.mv.find(m=>m.id===b.dataset.trdel&&m.src==='tr');if(!t)return;
+ if(!confirm('Убрать временную строку перевода на '+fmt(t.sum)+' руб. от '+dmy(t.date)+'? Остаток этого счёта изменится. Выписка второго счёта не изменится.'))return;
+ const p=ip.fin.mv.find(m=>m.key&&m.key===t.pair);if(p&&p.pair==='tr')p.pair='';ip.fin.mv=ip.fin.mv.filter(m=>m!==t);drop(ip,t);save();render(true);toast('Строка убрана',3000)},true);
+HELP_ADD['Перевод между своими счетами: строка «ждёт выписки»']='<p>Когда в выписке одного счёта вы отмечаете перевод на другой свой счёт, на втором счёте появляется временная строка «ждёт выписки». Она нужна, чтобы остаток был верным, пока выписки второго счёта нет. Когда вы её загрузите, временная строка заменится настоящей.</p><p>Если настоящая строка уже есть, временная убирается сама. Если нужно убрать её вручную: «Банк» → «Выписки по счетам», выберите счёт, месяц и нажмите «Убрать» у этой строки.</p><p>Перевод между своими счетами не доход и не расход, в книгу доходов и расходов он не попадает.</p>';HELP_ORDER[0][1].push('Перевод между своими счетами: строка «ждёт выписки»');
+})()}catch(e){console.warn('5185',e)}
+
+/* ===== 5186 (3.1192): доля ставки в «Условиях оплаты труда» ===== */
+try{(function(){
+const E=x=>esc(String(x==null?'':x)),q=x=>String(Math.round(x*1000)/1000).replace('.',','),STD=[1,.75,.5,.25,.125];
+const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],fullH=e=>nz(e.wkH)>0?nz(e.wkH)/5:8,firstO=(e,y)=>{let v=+e.oklad||0;(e.oklads||[]).slice().sort((a,b)=>String(a.ym).localeCompare(String(b.ym))).forEach(x=>{if(x.ym&&x.ym<=y+'-12'&&+x.sum>0)v=+x.sum});return v};
+const wkSch=(ip,e)=>(ip.sched||[]).find(x=>x.id==='wk_'+e.id);
+const mz=ip=>{try{const v=minWageOf(+ip.year,+(ui.pm||12));return isFinite(v)?v:0}catch(x){return 0}};
+window.shUi86=function(ip,e){const sh=shareOf(e),std=STD.includes(sh),sy=e.sys||'oklad',hasO=sy==='oklad'||(sy==='comm'&&+e.oklad>0),O=firstO(e,+ip.year),hp=hpdOf(e),pw=e.wtime==='pweek',M=mz(ip);
+ let h=`<div class="two"><div><label>Доля ставки</label><select data-sh86="${e.id}">${STD.map(v=>`<option value="${v}" ${sh===v?'selected':''}>${v===1?'1 (полная ставка)':q(v)+' ставки'}</option>`).join('')}<option value="x" ${std?'':'selected'}>${std?'Другая доля':q(sh)+' ставки'}</option></select></div>${pw&&sh<1?'<div></div>':`<div><label>Часов в рабочем дне</label><input data-schemp="${e.id}:hpd" inputmode="decimal" value="${q(hp)}"></div>`}</div>`;
+ if(sh<1){h+=`<label>Как работает</label><select data-wt86="${e.id}"><option value="pday" ${pw?'':'selected'}>Каждый рабочий день, но меньше часов: ${q(fullH(e)*sh)} ч в день</option><option value="pweek" ${pw?'selected':''}>Не все дни недели: ${q(fullH(e)*5*sh)} ч в неделю</option></select>`;
+  if(pw){const sc=wkSch(ip,e),oth=e.sch&&(!sc||e.sch!==sc.id),p=sc?sc.pat:[0,0,0,0,0,0,0],sm=p.reduce((a,b)=>a+b,0),nm=fullH(e)*5*sh;
+   h+=oth?`<div class="hint">Рабочие дни берутся из выбранного ниже графика работы.</div>`:`<label>Сколько часов работает в каждый день недели (пусто: выходной)</label><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${WD.map((d,i)=>`<div style="text-align:center"><small>${d}</small><input data-wd86="${e.id}:${i}" inputmode="decimal" style="text-align:center;padding-left:4px;padding-right:4px" value="${p[i]>0?q(p[i]):''}"></div>`).join('')}</div><div class="hint">Всего в неделю: <b>${q(sm)} ч</b>, по ставке должно быть ${q(nm)} ч.${sm>0&&Math.abs(sm-nm)>0.05?' <b style="color:#b00020">Не совпадает: поправьте часы или долю ставки.</b>':''}${sm>0?'':' Без этих дней табель будет считать рабочими все пять дней.'}</div>`}}
+ if(hasO)h+=`<div class="two"><div><label>Оклад на полную ставку, руб.</label><input value="${E(q(r2(O)))}" disabled title="Оклад меняется кнопкой «Изменить оклад» ниже, чтобы осталась история"></div>${sh<1?`<div><label>Начисляется за полный месяц</label><input value="${E(fmt(r2(O*sh)))}" disabled></div>`:'<div></div>'}</div>`;
+ const no=[],btn=(v,t)=>`<button type="button" class="sm ghost" data-shq86="${e.id}:${v}">${t}</button>`;
+ if(sh===1&&!(nz(e.wkH)>0)&&hp<8&&!['own','act','u16','u18','inv','harm'].includes(e.wkB||'')){const v=hp/8;no.push(`<b>${q(hp)} ч в день при полной ставке.</b> Если работник принят на неполную ставку, выберите её: ${q(hp)} ч из 8 это ${q(v)} ставки. От неё зависят трудовой договор, численность и сведения в ФСЗН.<div class="row" style="margin-top:6px">${btn(v,'Поставить '+q(v)+' ставки')}</div>`)}
+ else if(sh===1&&hasO&&M>0&&O>0&&O<M)no.push(`<b>Оклад ${fmt(O)} руб. ниже минимальной зарплаты (${fmt(M)} руб.).</b> Если это оклад за неполную ставку, выберите её долю.<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${[.75,.5,.25,.125].map(v=>btn(v,q(v))).join('')}</div>`);
+ else if(sh<1&&hasO&&M>0&&O>0&&O<M)no.push(`<b>Оклад на полную ставку ${fmt(O)} руб. ниже минимальной зарплаты (${fmt(M)} руб.).</b> Проверьте: возможно, это уже оклад за ${q(sh)} ставки. Тогда на полную ставку он равен ${fmt(r2(O/sh))} руб.<div class="row" style="margin-top:6px"><button type="button" class="sm ghost" data-shf86="${e.id}">Да, ${fmt(O)} руб. это за ${q(sh)} ставки</button></div>`);
+ if(sh<1&&!pw&&!e.sch&&Math.abs(hp-fullH(e)*sh)>0.05)no.push(`Часов в дне ${q(hp)}, а по доле ставки ${q(sh)} должно быть ${q(fullH(e)*sh)}. Поправьте часы или долю.`);
+ if(sh<1&&sy==='hour')no.push('Почасовая оплата: начисляется за отработанные часы, часовую ставку укажите полную, на долю её умножать не нужно.');
+ if(sh<1&&sy==='day')no.push(`Подневная оплата: укажите ставку за день этого работника${pw?'':' ('+q(hp)+' ч)'}, на долю её умножать не нужно.`);
+ return h+no.map(t=>`<div class="warn amber" style="margin:8px 0">${t}</div>`).join('')};
+/* per: введённый оклад уже за долю ставки, пересчитать на полную */
+window.setShare86=function(ip,e,v,per){const old=shareOf(e);v=Math.round(v*10000)/10000;if(!(v>0&&v<=1))return false;
+ if(per){const k=x=>r2((+x||0)/v);e.oklad=k(e.oklad);(e.oklads||[]).forEach(x=>{x.sum=k(x.sum)})}
+ e.share=String(v);
+ if(v<1){if(e.wtime!=='pweek')e.wtime='pday';e.hpd=e.wtime==='pday'?Math.round(fullH(e)*v*100)/100:fullH(e);if(!e.wkB||e.wkB==='std')e.wkB='prop'}
+ else{e.wtime='full';e.hpd=fullH(e);if(e.wkB==='prop')e.wkB='';if(e.sch==='wk_'+e.id)e.sch='';ip.sched=(ip.sched||[]).filter(x=>x.id!=='wk_'+e.id)}
+ if(old!==v||per){e.hist=e.hist||[];e.hist.push({id:uid(),date:todayISO(),kind:'Изменение карточки',text:'Доля ставки: '+q(old)+' → '+q(v)+(per?'. Оклад на полную ставку '+fmt(e.oklad)+' руб.':''),src:'auto'})}
+ save();render(true);return true};
+function ask(ip,e,v){const sy=e.sys||'oklad',O=firstO(e,+ip.year),old=shareOf(e);
+ if(v===1||old<1||!(O>0)||!(sy==='oklad'||sy==='comm')){window.setShare86(ip,e,v,0);toast('Доля ставки: '+q(v),3000);return}
+ const root=document.getElementById('modalRoot'),M=mz(ip),low=M>0&&O<M;
+ root.innerHTML=`<div class="modal"><div class="sheet"><h2>${fmt(O)} руб. это какой оклад?</h2><p>${E(e.fio)}, ${q(v)} ставки. Приложение хранит оклад на полную ставку и умножает его на долю, поэтому важно не уменьшить его дважды.</p>${low?`<p>${fmt(O)} руб. меньше минимальной зарплаты (${fmt(M)} руб.), поэтому похоже, что это оклад за ${q(v)} ставки.</p>`:''}<div style="display:grid;gap:8px;margin-top:10px"><button type="button" class="${low?'red':'ghost'}" id="s86a">За ${q(v)} ставки. Полный оклад ${fmt(r2(O/v))}, начислять ${fmt(r2(r2(O/v)*v))} руб.</button><button type="button" class="${low?'ghost':'red'}" id="s86b">За полную ставку. Начислять ${fmt(r2(O*v))} руб.</button><button type="button" class="ghost" id="s86c">Отмена</button></div></div></div>`;
+ const done=p=>{root.innerHTML='';window.setShare86(ip,e,v,p);toast('Доля ставки '+q(v)+'. За полный месяц '+fmt(r2(firstO(e,+ip.year)*v))+' руб.',5000)};
+ root.querySelector('#s86a').onclick=()=>done(1);root.querySelector('#s86b').onclick=()=>done(0);root.querySelector('#s86c').onclick=()=>{root.innerHTML='';render(true)}}
+const emp=id=>{const ip=cur();return [ip,(ip.staff||[]).find(x=>x.id===id)]};
+document.addEventListener('change',ev=>{const t=ev.target;if(!t||!t.dataset)return;const d=t.dataset;
+ if(d.sh86){ev.stopImmediatePropagation();const [ip,e]=emp(d.sh86);if(!e)return;if(t.value==='x'){miniForm('Другая доля ставки',[{n:'v',l:'Доля от 0 до 1, например 0,6',d:1,v:shareOf(e)<1?q(shareOf(e)):''}],o=>{const v=num(o.v);if(!(v>0&&v<=1)){toast('Доля должна быть больше 0 и не больше 1');return false}setTimeout(()=>ask(ip,e,v),30)});return}ask(ip,e,+t.value);return}
+ if(d.wt86){ev.stopImmediatePropagation();const [ip,e]=emp(d.wt86);if(!e)return;e.wtime=t.value;const w='wk_'+e.id;if(t.value==='pday'){e.hpd=Math.round(fullH(e)*shareOf(e)*100)/100;if(e.sch===w)e.sch=''}else{e.hpd=fullH(e);if(!e.sch&&wkSch(ip,e))e.sch=w}save();render(true);return}
+ if(d.wd86){ev.stopImmediatePropagation();const [id,i]=d.wd86.split(':'),[ip,e]=emp(id);if(!e)return;const v=nz(t.value);if(v<0||v>24){toast('Часов в день: от 0 до 24');return}ip.sched=ip.sched||[];let s=wkSch(ip,e);if(!s){s={id:'wk_'+e.id,name:'Неполная неделя: '+e.fio,t:'w52',kind:'week',pat:[0,0,0,0,0,0,0]};ip.sched.push(s)}s.pat[+i]=v;if(s.pat.some(x=>x>0))e.sch=s.id;else{e.sch='';ip.sched=ip.sched.filter(x=>x!==s)}save();render(true)}},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-shq86],[data-shf86]');if(!b)return;ev.preventDefault();ev.stopPropagation();
+ if(b.dataset.shq86){const [id,v]=b.dataset.shq86.split(':'),[ip,e]=emp(id);if(e)ask(ip,e,+v)}else{const [ip,e]=emp(b.dataset.shf86);if(e){window.setShare86(ip,e,shareOf(e),1);toast('Оклад на полную ставку: '+fmt(e.oklad)+' руб.',4000)}}},true);
+HELP_ADD['Работник на 0,25, 0,5 и другой доле ставки']='<p><b>Где указать.</b> «Зарплата» → «Работники», раскройте работника, блок «Условия оплаты труда», поле «Доля ставки»: 1; 0,75; 0,5; 0,25; 0,125 или своя.</p><p><b>Оклад.</b> Приложение хранит оклад на полную ставку и умножает его на долю. Когда вы выбираете долю, оно спросит, какой оклад введён: за полную ставку или уже за долю. Пример: 140 руб. за 0,25 ставки, на полную это 560 руб., начисляется 140 руб.</p><p><b>Как работает.</b> «Каждый рабочий день, но меньше часов»: 0,25 ставки это 2 часа в день, в табеле дни отмечаются как обычно. «Не все дни недели»: впишите часы по дням, например понедельник 5 и среда 5. Если работник работает по сменному графику, выберите его в поле «График работы».</p><p><b>За что платим.</b> Оклад: по отработанным дням табеля. Суммированный учёт: оклад по отработанным часам. «Почасовая оплата» и «Подневная оплата» в поле «Система оплаты труда»: ставка за час или за день.</p><p>Доля ставки попадает в трудовой договор, приказ, численность и минимальную базу взносов в ПУ-3. Она действует на все месяцы: если ставку меняли в течение года, уже начисленные месяцы проверьте.</p>';HELP_ORDER[0][1].push('Работник на 0,25, 0,5 и другой доле ставки');
+})()}catch(e){console.warn('5186',e)}
 
 </script>
 <style id="club4Css">
