@@ -9,12 +9,12 @@
 -->
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive">
+<meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="app-build" content="20261225-5188">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мой учёт</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--ink:#111;--gold:#D4AF37;--red:#E10600;--bg:#fff;--soft:#F5F5F5;--line:#e3e3e3;--mut:#6b6b6b;--ok:#1d7a3a;--warn:#9a6b00}
 *{box-sizing:border-box}
@@ -736,10 +736,14 @@ function load(){
 
 /* ===== Память: сжатие, счётчик, очистка, автосохранение в файл на устройстве ===== */
 var stT=null,stPend=false,stMemo={t:0,tot:0},LSLIM=5242880,fsH=null,fsPerm='',fsT=null,fsErr='',fsAtISO='';
-function lzC(s){const al=[...new Set(s.split(''))],d=new Map(),LIM=60000;let n=al.length;al.forEach((c,i)=>d.set(c,i));let w='';const out=[];
-  for(let i=0;i<s.length;i++){const ch=s[i],wc=w+ch;if(d.has(wc))w=wc;else{out.push(d.get(w));if(n<LIM)d.set(wc,n++);w=ch}}
-  if(w!=='')out.push(d.get(w));
-  return al.map(c=>c.charCodeAt(0)).join(',')+':'+out.map(c=>String.fromCharCode(c<0xD800?c:c+0x800)).join('')}
+function lzC(s){const ix=new Map(),al=[],N=s.length,LIM=60000;for(let i=0;i<N;i++){const c=s.charCodeAt(i);if(!ix.has(c)){ix.set(c,al.length);al.push(c)}}
+  const A=new Uint16Array(65536);ix.forEach((v,k)=>{A[k]=v});let n=al.length,w=-1;const SZ=1<<18,K=new Float64Array(SZ).fill(-1),V=new Uint16Array(SZ),out=[],M=65536;let b=[];
+  const put=c=>{b.push(c<0xD800?c:c+0x800);if(b.length>=8192){out.push(String.fromCharCode.apply(null,b));b=[]}};
+  for(let i=0;i<N;i++){const c=A[s.charCodeAt(i)];if(w<0){w=c;continue}
+    const k=w*M+c;let q=(Math.imul(w,40503)^Math.imul(c,2654435761))>>>14;while(K[q]!==-1&&K[q]!==k)q=(q+1)&(SZ-1);
+    if(K[q]===k)w=V[q];else{put(w);if(n<LIM){K[q]=k;V[q]=n++}w=c}}
+  if(w>=0)put(w);if(b.length)out.push(String.fromCharCode.apply(null,b));
+  return al.join(',')+':'+out.join('')}
 function lzD(t){const i=t.indexOf(':'),al=t.slice(0,i).split(',').map(x=>String.fromCharCode(+x)),LIM=60000,d=al.slice();let n=al.length;
   const body=t.slice(i+1);if(!body.length)return '';
   const cd=k=>{const c=body.charCodeAt(k);return c<0xD800?c:c-0x800};
@@ -751,11 +755,13 @@ function stUnpack(r){return r&&r.indexOf('LZ1:')===0?lzD(r.slice(4)):r}
 var stIdbOn=false,stBlock=false;
 function stIdb(fn){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(0);let r;try{r=indexedDB.open('bnv_main',1)}catch(e){return rej(e)}r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onerror=()=>rej(r.error);r.onsuccess=()=>{const db=r.result;try{const tx=db.transaction('d','readwrite'),q=fn(tx.objectStore('d'));tx.oncomplete=()=>{db.close();res(q&&q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}}catch(e){db.close();rej(e)}}})}
 function stIdbPut(j){stIdb(st=>st.put(j,'S')).then(()=>{stIdbOn=true;memOnly=false;try{localStorage.removeItem(KEY);localStorage.setItem(KEY,'IDB1:'+Date.now())}catch(e){}}).catch(()=>{memOnly=true;try{render(true)}catch(e){}})}
-function stRaw(){const r=localStorage.getItem(KEY);if(!r||r.indexOf('IDB1:')===0){const b=window.__idbBoot||null;window.__idbBoot=null;if(b)stIdbOn=true;return b}return stUnpack(r)}
+function stRaw(){const r=localStorage.getItem(KEY);if(!r||r.indexOf('IDB1:')===0){const b=window.__idbBoot||null;window.__idbBoot=null;if(b)stIdbOn=true;return b}const u=stUnpack(r);if(u!==r){stLast=u;stLastRaw=r}return u}
+var stLast='',stLastRaw='';
 function stWrite(j){j=j||JSON.stringify(S);stPend=false;stMemo.t=0;if(stBlock)return;
+  if(stLast&&j===stLast&&!stIdbOn&&!memOnly){try{const q=localStorage.getItem(KEY);if(q&&q===stLastRaw)return}catch(e){}}
   if(stIdbOn&&j.length>1500000){stIdbPut(j);return}
   try{if(j.length>900000)throw 0;localStorage.setItem(KEY,j);memOnly=false;stIdbOn=false}
-  catch(e){try{const c=lzC(j);if(lzD(c)!==j)throw 0;localStorage.setItem(KEY,'LZ1:'+c);memOnly=false;stIdbOn=false}catch(e2){stIdbPut(j)}}}
+  catch(e){try{const c=lzC(j);if(lzD(c)!==j)throw 0;localStorage.setItem(KEY,'LZ1:'+c);memOnly=false;stIdbOn=false;stLast=j;stLastRaw='LZ1:'+c}catch(e2){stIdbPut(j)}}}
 function stSave(){let j;try{j=JSON.stringify(S)}catch(e){memOnly=true;return}
   if(j.length>900000){stPend=true;clearTimeout(stT);stT=setTimeout(()=>stWrite(),700)}else stWrite(j);
   fsSchedule()}
@@ -7647,7 +7653,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261225-5186';
+const APP_BUILD='20261225-5188';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -7658,11 +7664,13 @@ try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.s
     document.getElementById('updX').onclick=()=>d.remove();
     document.getElementById('updGo').onclick=async()=>{try{if(window.caches){const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}}catch(e){}
       const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString())}}
-  async function chk(){if(Date.now()-last<60000)return;last=Date.now();
+  async function chk(){if(shown||Date.now()-last<600000)return;last=Date.now();const ac=window.AbortController?new AbortController():null;
     try{const u=new URL(location.href);u.hash='';u.searchParams.delete('v');u.searchParams.set('chk',Date.now());
-      const r=await fetch(u.toString(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();
-      const m=t.match(/const APP_BUILD='([^']+)'/);if(m&&m[1]!==APP_BUILD)show()}catch(e){}}
-  setTimeout(chk,4000);setInterval(chk,30*60*1000);
+      /* номер сборки стоит в начале файла (meta app-build, ставит build.py): читаем начало и обрываем загрузку, весь файл не качаем */
+      if(!ac||!window.TextDecoder)return;const r=await fetch(u.toString(),{cache:'no-store',signal:ac.signal});if(!r.ok||!r.body||!r.body.getReader){ac.abort();return}
+      const rd=r.body.getReader(),td=new TextDecoder();let t='',m=null;while(!m&&t.length<20000){const q=await rd.read();if(q.done)break;t+=td.decode(q.value,{stream:true});m=t.match(/<meta name="app-build" content="([^"]+)"/)}
+      ac.abort();if(m&&m[1]!==APP_BUILD)show()}catch(e){}}
+  setTimeout(chk,15000);setInterval(chk,30*60*1000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
 })();
 /*DOCFLOW:BEGIN*/
@@ -12194,9 +12202,11 @@ function pcNorm(y,m,six){const o=ui.pcw,od=ui.pcd;ui.pcw=six?'6':'5';ui.pcd=0;tr
 function normFor(ip,m,e){const sc=e&&e.sch?schOf(ip,e.sch):null,six=!!(sc&&sc.kind==='week'&&sc.pat[5]>0&&!(sc.pat[6]>0));return r2(pcNorm(+ip.year,m,six)*(hpdOf(e)/8)*(e&&e.wtime==='pweek'?shareOf(e):1))}
 function schNight(ip,m,e,d,hh){const sc=e&&e.sch?schOf(ip,e.sch):null;return sc&&sc.night>0&&hh>0?Math.min(sc.night,hh):0}
 function schAbs(ip,m,e){let h=0;const sc=e&&e.sch?schOf(ip,e.sch):null;
-  for(let d=1;d<=dim(ip.year,m);d++){const iso=ip.year+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),out=(e.hire&&iso<e.hire)||(e.dismDate&&iso>e.dismDate);if(!evCode(ip,e.id,m,d)&&!out)continue;h+=sc?schHours(ip,sc,+ip.year,m,d,e):(calOff(+ip.year,m,d)?0:Math.max(0,hpdOf(e)-(preHolDay(ip,m,d)?1:0)))}return r2(h)}
-function schCode(ip,m,id,d){const e=(ip.staff||[]).find(x=>x.id===id),sc=e&&e.sch?schOf(ip,e.sch):null;if(!sc)return '';
-  const iso=ip.year+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');if((e.hire&&iso<e.hire)||(e.dismDate&&iso>e.dismDate))return 'В';
+  for(let d=1;d<=dim(ip.year,m);d++){const iso=ip.year+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),out=outOf(e,iso);if(!evCode(ip,e.id,m,d)&&!out)continue;h+=sc?schHours(ip,sc,+ip.year,m,d,e):(calOff(+ip.year,m,d)?0:Math.max(0,hpdOf(e)-(preHolDay(ip,m,d)?1:0)))}return r2(h)}
+/* день вне срока работы: до приёма или после увольнения; прежние периоды при повторном приёме хранятся в e.prevWork */
+function outOf(e,iso){if(!e||!((e.hire&&iso<e.hire)||(e.dismDate&&iso>e.dismDate)))return false;return !(e.prevWork||[]).some(p=>(!p.a||iso>=p.a)&&(!p.b||iso<=p.b))}
+function schCode(ip,m,id,d){const e=(ip.staff||[]).find(x=>x.id===id),sc=e&&e.sch?schOf(ip,e.sch):null;
+  const iso=ip.year+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');if(e&&!e.civil&&outOf(e,iso))return 'В';if(!sc)return '';
   const h=schHours(ip,sc,+ip.year,m,d,e);return h>0?(sc.kind==='cycle'&&holSet(m,+ip.year).has(d)?'В':'Я'):'В'}
 const defFor=(ip,id,m,d)=>evCode(ip,id,m,d)||schCode(ip,m,id,d)||defCode(ip,m,d);
 const normHrs=(ip,m,hpd)=>Math.max(0,normDays(ip,m)*hpd-preHolCount(ip,m));
@@ -22181,7 +22191,7 @@ function empTimeline(ip,e){
 function hrApply(ip,rec){
   const v=rec.v||{},e=empAny(ip).find(x=>x.id===v.emp);if(!e)return;
   const today=new Date().toISOString().slice(0,10);let msg='';
-  if(rec.type==='hire'&&v.date1){e.hire=v.date1;e.ctype=v.kind||'';e.cuntil=v.until||'';e.trial=v.trial||'';if(e.dismDate&&e.dismDate<v.date1){delete e.dismDate;delete e.dismWhy}msg='Дата приёма и условия договора внесены в личное дело.'}
+  if(rec.type==='hire'&&v.date1){if(e.dismDate&&e.dismDate<v.date1&&e.hire)(e.prevWork=e.prevWork||[]).push({a:e.hire,b:e.dismDate});e.hire=v.date1;e.ctype=v.kind||'';e.cuntil=v.until||'';e.trial=v.trial||'';if(e.dismDate&&e.dismDate<v.date1){delete e.dismDate;delete e.dismWhy}msg='Дата приёма и условия договора внесены в личное дело.'}
   else if(rec.type==='move'&&v.date1){
     if(v.kind!=='Изменение оплаты труда'&&v.newPos){if(v.date1<=today){e.pos=v.newPos;msg='Должность в карточке изменена.'}else msg='Перевод вступит в силу '+dmy(v.date1)+': в эту дату измените должность в карточке.'}
     const sm=num(v.newSum);if(sm>0){e.oklads=(e.oklads||[]).filter(x=>x.ym!==v.date1.slice(0,7));e.oklads.push({ym:v.date1.slice(0,7),sum:r2(sm)});msg=(msg?msg+' ':'')+'Новый оклад '+fmt(sm)+' руб. учтён в расчёте зарплаты с месяца '+MN[+v.date1.slice(5,7)-1]+'.'}}
@@ -22480,7 +22490,7 @@ function payStaff(ip){
   let h=staffSummary(ip)+(ip.staff.length>1?`<div class="row noprint" style="margin-bottom:8px;gap:8px"><button class="sm ghost" data-act="emp-togall" data-v="1">Развернуть всех</button><button class="sm ghost" data-act="emp-togall" data-v="0">Свернуть всех</button></div>`:'');
   h+=ip.staff.map(e=>{const o=!!ui.eo[e.id];
     return `<div class="ecol ${o?'open':''}"><button type="button" class="ehead" data-act="emp-tog" data-id="${e.id}" aria-expanded="${o}"><span class="eav">${ini(e)}</span><span class="etx"><b>${esc(e.fio)}</b><small>${esc(e.pos||'должность не указана')}${e.dismDate?' · уволен '+dmy(e.dismDate):''}</small></span><span class="echev">${o?'▲':'▼'}</span></button>${o?`<div class="ebody"><small>${esc(empSysText(ip,e))}${(e.oklads||[]).length?' (есть изменения в течение года)':''}${jobTxt(e)}</small>${empTerms(ip,e)}${hrInline(ip,e)}<div class="noprint ebtn"><button class="link" data-act="pk-open" data-id="${e.id}" data-k="hire">Документы: приём</button><button class="link" data-act="pk-open" data-id="${e.id}" data-k="move">перевод</button><button class="link" data-act="pk-open" data-id="${e.id}" data-k="dism">увольнение</button><button class="link" data-act="pk-open" data-id="${e.id}" data-k="trip">командировка, помощь, отпуск…</button><button class="link" data-act="emp-file" data-id="${e.id}">Личное дело</button><button class="link" data-act="inc-form" data-id="${e.id}">Справка о доходах</button><button class="link" data-act="emp-edit" data-id="${e.id}">Изменить</button><button class="link" data-act="emp-del" data-id="${e.id}">Удалить</button></div></div>`:''}</div>`}).join('')||'<div class="card">Работников нет. Добавьте до трёх человек. Если работников у ИП нет, раздел можно не заполнять.</div>';
-  h+=ip.staff.length<3?`<button class="red" data-act="emp-add" style="margin-top:6px">Добавить работника</button> <button class="sm ghost" data-act="emp-t2" style="margin-top:6px">Загрузить файл из 1С: карточка Т-2, регистр по подоходному налогу</button>`:'<div class="hint">Достигнут лимит в три работника.</div>';
+  h+=`<button class="red" data-act="emp-add" style="margin-top:6px">Добавить работника</button> <button class="sm ghost" data-act="emp-t2" style="margin-top:6px">Загрузить файл из 1С: карточка Т-2, регистр по подоходному налогу</button>`+(ipKind(ip)!=='org'&&window.empSim87(ip)>3?`<div class="hint">За ${ip.year} год одновременно работали ${window.empSim87(ip)} чел. Индивидуальный предприниматель может нанять не больше трёх работников: проверьте даты приёма и увольнения.</div>`:'');
   return h;
 }
 const alwRow=a=>{const n=a.n||'',known=!n||ALW_T.includes(n);return `<div class="alr" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #eee"><div class="row" style="gap:6px"><select name="an" style="flex:1">${ALW_T.map(t=>`<option ${known&&(n||ALW_T[0])===t?'selected':''}>${esc(t)}</option>`).join('')}<option value="__o" ${known?'':'selected'}>Другая (впишу название)</option></select><button type="button" class="link" data-x="1">×</button></div><input name="ao" placeholder="Название доплаты или надбавки" value="${known?'':esc(n)}" style="margin-top:6px;${known?'display:none':''}"><div class="row" style="gap:6px;margin-top:6px"><div style="flex:1"><label>Сумма, руб. в месяц</label><input name="avs" inputmode="decimal" value="${a.k==='sum'?esc(a.v||''):''}"></div><div style="flex:1"><label>или % от оклада</label><input name="avp" inputmode="decimal" value="${a.k!=='sum'?esc(a.v||''):''}"></div></div></div>`};
@@ -22635,7 +22645,7 @@ function vedPreview(o,fname){
   <div class="row" style="margin-top:10px"><button class="red" id="vdOk" ${ym&&o.rows.length?'':'disabled'}>Сохранить ведомость</button><button class="ghost" id="vdNo">Отмена</button></div></div></div>`;
   $('#vdNo').onclick=()=>{root.innerHTML=''};
   $('#vdOk').onclick=()=>{let add=0;
-    o.rows.forEach(r=>{if(mt(r))return;if((ip.staff||[]).length>=3)return;ip.staff.push({id:uid(),fio:r.fio,idn:'',pos:r.pos,oklad:r.rate>0?r.rate:0,sys:'oklad',mainJob:true,jtype:'main',share:'1',wtime:'full',remote:'',selfCat:'216',children:0,dependants:0,single:false,tab:r.tab,allow:[],hold:[],oklads:[],cats:[],hist:[]});add++});
+    o.rows.forEach(r=>{if(mt(r))return;ip.staff.push({id:uid(),fio:r.fio,idn:'',pos:r.pos,oklad:r.rate>0?r.rate:0,sys:'oklad',mainJob:true,jtype:'main',share:'1',wtime:'full',remote:'',selfCat:'216',children:0,dependants:0,single:false,tab:r.tab,allow:[],hold:[],oklads:[],cats:[],hist:[]});add++});
     ip.vedImp=ip.vedImp||{};ip.vedImp[ym]={date:o.date,org:o.org,rows:o.rows,at:new Date().toISOString().slice(0,10)};
     o.rows.forEach(r=>{const e=mt(r)||ip.staff.find(x=>x.fio===r.fio);if(e){e.hist=e.hist||[];e.hist.push({id:uid(),date:o.date,kind:'Расчётная ведомость',text:'Ведомость за '+MN[+ym.slice(5,7)-1]+' '+ym.slice(0,4)+': начислено '+fmt(r.tot)+', ФСЗН '+fmt(r.fszn)+', подоходный налог '+fmt(r.pn)+', к выплате '+fmt(r.pay)+' руб.',src:'ved'})}});
     save();root.innerHTML='';render(true);toast('Ведомость сохранена'+(add?'. Создано работников: '+add:''),5000)}}
@@ -23001,7 +23011,7 @@ function empForm(e){
   const root=$('#modalRoot');
   root.innerHTML=`<div class="modal"><form class="sheet" id="ef" autocomplete="off"><h2>${isNew?'Новый работник':'Работник'}</h2>
   <label>ФИО</label><input name="fio" required value="${esc(e.fio)}">
-  <div class="two"><div><label>Идентификационный номер</label><input name="idn" value="${esc(e.idn)}"></div><div><label>Должность</label><input name="pos" value="${esc(e.pos)}"></div></div>
+  <div class="two"><div><label>Идентификационный номер (номер страхового свидетельства)</label><input name="idn" value="${esc(e.idn)}"></div><div><label>Должность</label><input name="pos" value="${esc(e.pos)}"></div></div>
   ${ipKind(cur())==='org'?`<label>Подразделение (куда относить зарплату, взносы, командировки)</label><select name="dgrp"><option value="" ${!e.dgrp?'selected':''}>Определить автоматически</option><option value="adm" ${e.dgrp==='adm'?'selected':''}>Администрация, управление (общехозяйственные)</option><option value="main" ${e.dgrp==='main'?'selected':''}>Основная деятельность</option></select>`:''}
   <div class="two"><div><label>Телефон (Viber, Telegram, SMS)</label><input name="phone" type="tel" inputmode="tel" value="${esc(e.phone||'')}" placeholder="+375..."></div><div><label>Электронная почта (для расчётного листка)</label><input name="email" type="email" inputmode="email" value="${esc(e.email||'')}" placeholder="name@mail.by"></div></div>
   <label>Документ, удостоверяющий личность</label><select name="pdt"><option value="">— выберите вид —</option>${selOpts(PD_TYPES,e.pdt)}</select>
@@ -23121,7 +23131,7 @@ function empForm(e){
     if(sy==='hour'&&!(nz(f.rate.value)>0)){toast('Укажите часовую ставку');return}
     if(sy==='day'&&!(nz(f.dayRate.value)>0)){toast('Укажите дневную ставку');return}
     if(sy==='comm'&&!(nz(f.commPct.value)>0)){toast('Укажите процент от продаж');return}
-    const rec={id:e.id||uid(),fio:f.fio.value.trim(),idn:f.idn.value.trim(),pdoc:f.pdoc.value.trim(),email:(f.email?f.email.value.trim():''),phone:(f.phone?f.phone.value.trim():''),pos:f.pos.value.trim(),dgrp:f.dgrp?f.dgrp.value:'',oklad:r2(ok),sys:sy,rate:nz(f.rate.value)||'',dayRate:nz(f.dayRate.value)||'',pbPct:nz(f.pbPct.value)||'',progK:nz(f.progK.value)||'',commPct:nz(f.commPct.value)||'',
+    const rec={id:e.id||uid(),fio:f.fio.value.trim(),idn:window.idNorm(f.idn.value),pdoc:f.pdoc.value.trim(),email:(f.email?f.email.value.trim():''),phone:(f.phone?f.phone.value.trim():''),pos:f.pos.value.trim(),dgrp:f.dgrp?f.dgrp.value:'',oklad:r2(ok),sys:sy,rate:nz(f.rate.value)||'',dayRate:nz(f.dayRate.value)||'',pbPct:nz(f.pbPct.value)||'',progK:nz(f.progK.value)||'',commPct:nz(f.commPct.value)||'',
       tmode:f.tmode.value,hpd:nz(f.hpd.value)||8,contract:nz(f.contract.value)||'',trate:nz(f.trate.value)||'',
       allow:[...alw.querySelectorAll('.alr')].map(r=>({n:(r.querySelector('[name=an]').value==='__o'?r.querySelector('[name=ao]').value:r.querySelector('[name=an]').value).trim(),k:(nz(r.querySelector('[name=avp]').value)>0&&!(nz(r.querySelector('[name=avs]').value)>0))?'pct':'sum',v:(nz(r.querySelector('[name=avp]').value)>0&&!(nz(r.querySelector('[name=avs]').value)>0))?nz(r.querySelector('[name=avp]').value):nz(r.querySelector('[name=avs]').value)})).filter(a=>a.v>0),
       hold:[...hld.querySelectorAll('.hrw')].map(r=>({k:r.querySelector('[name=hk]').value,mode:r.querySelector('[name=hm]').value,v:nz(r.querySelector('[name=hv]').value),kids:parseInt(r.querySelector('[name=hc]').value)||1,recv:r.querySelector('[name=hd]').value,n:r.querySelector('[name=hn]').value.trim()})).filter(h=>h.v>0),
@@ -26138,7 +26148,7 @@ document.addEventListener('click',e=>{
     document.body.classList.add('prnOn');$('#prnP').onclick=()=>window.print();$('#prnC').onclick=()=>{document.body.classList.remove('prnOn');root.remove()}}
   else if(a==='emp-t2')t2Open();
   else if(a==='smart')t2Open(true);
-  else if(a==='emp-add'){if(ip.staff.length>=3){toast('Не больше трёх работников');return}empForm()}
+  else if(a==='emp-add'){empForm()}
   else if(a==='emp-edit')empForm(ip.staff.find(x=>x.id===b.dataset.id));
   else if(a==='emp-del'){if(confirm('Удалить работника? Его табель и начисления тоже будут удалены.')){ip.staff=ip.staff.filter(x=>x.id!==b.dataset.id);Object.values(ip.payroll||{}).forEach(r=>{if(r.tab)delete r.tab[b.dataset.id];if(r.accr)delete r.accr[b.dataset.id]});save();render()}}
   else if(a==='day'){dayForm(ip,b.dataset.id,+b.dataset.d)}
@@ -41989,7 +41999,8 @@ const ST_L={wait:['Ждёт документа','#fff3cd','#8a5a00'],done:['За
 function regFilter(ip,R){const g=RS(),q=ld(g.q||'').trim();
  return R.filter(r=>(!g.m||r.date.slice(0,7)===g.m)&&(g.t==='all'||r.t===g.t)&&(g.s==='all'||r.st===g.s)&&(g.src==='all'||r.src===g.src)&&(!q||ld(r.party+' '+dispName(r.party)+' '+r.text).includes(q))&&(!g.dup||r.dup))}
 const rrow=(r,ip)=>{const s=ST_L[r.st];return `<div class="op" data-regop="${E(r.op.id)}"${r.src==='acq'&&/^p/.test(r.id||'')?' data-regpay="'+E(String(r.id).slice(1))+'"':''} style="cursor:pointer"><div class="l"><div class="t" style="font-size:14px">${dmy(r.date)} · ${E(dispName(r.party))}${r.pk&&r.pk.startsWith('p:')?` <span style="font-size:12px;color:#555">(${r.role==='ip'?'как ИП':'как физлицо'})</span>`:''}${r.dup?' <button type="button" class="sm ghost" data-regok="'+E(r.dupKey)+'" title="Есть другая оплата с той же датой, суммой и плательщиком. Если это разные платежи, нажмите: пометка исчезнет" style="min-height:0;padding:1px 8px;font-size:12px;color:#a30400;border-color:#a30400">повтор? Это разные платежи</button>':''}</div><small style="white-space:normal">${E(String(r.text||'').slice(0,90))}</small><small><span ${r.st==='done'&&r.op?'data-cdopen="'+E(r.op.id)+'" data-cdd="'+E(r.cdd||'')+'" data-cdn="'+E((/№\s*(\S+)\s+от/.exec(r.doc||'')||[])[1]||'')+'" title="Открыть закрывающий документ" ':''}style="padding:1px 6px;border-radius:8px;background:${s[1]};color:${s[2]}${r.st==='done'&&r.op?';cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px':''}">${s[0]}${r.doc?': '+E(r.doc):''}</span> ${r.src==='acq'?'эквайринг':r.src==='bank'?'банк':'вручную'}</small>${r.src==='bank'&&dtKey(r.party)===dtKey(ACQ_PARTY)?'<small style="white-space:normal;color:#8a5a00">Зачислено банком за вычетом комиссии. Полная выручка и плательщики появятся после сопоставления с отчётом эквайринга.</small>':''}${r.st==='wait'&&RS().v==='date'?'<div class="row noprint" style="gap:6px;margin-top:4px"><button type="button" class="sm" data-regdocop="'+E(r.op.id)+'">Создать документ</button></div>':''}</div><div class="s"><b style="color:#1b7a3a">+${fmt(r.sum)}</b></div></div>`};
-function regHtml(ip,inl){
+function regHtml(ip,inl){const h=regHtml0(ip,inl);try{return window.regBank88?window.regBank88(ip,regFilter(ip,regRows(ip)))+h:h}catch(e){return h}}
+function regHtml0(ip,inl){
  const g=RS(),A=regRows(ip),R=regFilter(ip,A);
  const sm=L=>r2(L.reduce((a,r)=>a+r.sum,0)),W=R.filter(r=>r.st==='wait'),D=R.filter(r=>r.st==='done'),I=R.filter(r=>r.st==='inc');
  const months=[...new Set(A.map(r=>r.date.slice(0,7)))].sort();
@@ -48115,13 +48126,13 @@ const _show=bkShow;bkShow=function(){try{seen()}catch(e){}const r=_show.apply(th
   const o=(a,b)=>'<option value="'+E(a)+'"'+(N(a)===N(v)?' selected':'')+'>'+E(b)+'</option>',b=iban(x);
   k.insertAdjacentHTML('afterend','<div data-box74 style="margin-top:6px;padding:8px 10px;border:1px solid '+(v?'#2e7d32':'#D4AF37')+';border-radius:10px;background:'+(v?'#f3faf4':'#fffaf0')+'"><label style="margin:0 0 4px">'+(out?'Кому зачислены деньги: ИП или подотчётному лицу':'Кто вернул деньги (подотчётное лицо)')+'</label><select data-who74="'+i+'">'+o('','Выберите')+(out?'<optgroup label="Индивидуальный предприниматель">'+o('#own','ИП '+self(ip)+': своя карта, без авансового отчёта')+'</optgroup>':'')+'<optgroup label="Подотчётное лицо">'+P.map(p=>o(p,p)).join('')+o('#new','Другое подотчётное лицо: впишу ФИО')+'</optgroup>'+(out?o('#many','Несколько лиц: разделю сумму при внесении'):'')+'</select>'+
    (v==='#new'?'<label>Фамилия, имя, отчество</label><input data-whon74="'+i+'" value="'+E(x.whoN74||'')+'" placeholder="Например: Иванова Анна Петровна">':'')+
-   '<div style="font-size:12.5px;color:#555;margin:4px 0 0">'+(v==='#own'?'Свои деньги ИП перешли со счёта на карту: не доход, не расход и не выдача под отчёт. Покупки по карте возьмутся из её выписки.':out?'Это не расход. Сумма станет долгом этого лица, пока оно не отчитается чеками.'+(b?' Для остальных пополнений этой же карты лицо подставится само.':''):'Сумма уменьшит долг этого лица.')+'</div></div>')});
+   '<div style="font-size:12.5px;color:#555;margin:4px 0 0">'+(v==='#own'?'Свои деньги ИП перешли со счёта на карту: не доход, не расход и не выдача под отчёт. Покупки по карте возьмутся из её выписки.':out?'Это не расход. Сумма станет долгом этого лица, пока оно не отчитается чеками.'+'':'Сумма уменьшит долг этого лица.')+'</div></div>')});
  if(need){const h=root.querySelector('.sheet h2');if(h)h.insertAdjacentHTML('afterend','<div class="card" style="padding:10px;margin:8px 0;border-left:4px solid #D4AF37"><b>Укажите, кому зачислены деньги: строк '+need+'</b><div class="hint" style="font-size:13px;margin-top:4px">Выберите ИП, если карта его собственная, или подотчётное лицо. Выбирается в самой строке.</div><button type="button" class="sm" data-go74 style="margin-top:6px">Перейти к строке</button></div>')}
  }catch(e){console.warn('5174 show',e)}return r};
 const redraw=()=>{const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0,m=document.querySelector('#modalRoot .modal'),z=m?m.scrollTop:0;bkShow();const a=document.querySelector('#modalRoot .sheet'),b=document.querySelector('#modalRoot .modal');if(a)a.scrollTop=y;if(b)b.scrollTop=z};
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!BNK.rows)return;
- if(t.dataset.who74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.who74];if(!x)return;x.who74=t.value;x.wm74=1;const b=iban(x);if(b&&!multi(cur(),b)&&x.who74&&(x.who74[0]!=='#'||x.who74==='#own'))BNK.rows.forEach(z=>{if(z!==x&&!z.wm74&&isOut(z)&&iban(z)===b)z.who74=x.who74});redraw()}
- else if(t.dataset.whon74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.whon74];if(!x)return;const n=t.value.replace(/\s+/g,' ').trim();x.whoN74=n;if(n.split(' ').length<2)return;x.who74=n;const b=iban(x);if(b&&!multi(cur(),b))BNK.rows.forEach(z=>{if(z!==x&&!z.wm74&&isOut(z)&&iban(z)===b)z.who74=n});setTimeout(()=>{if(BNK.rows&&document.querySelector('#modalRoot [data-act=bk-go]')){const f=document.querySelectorAll('#modalRoot [data-who74]');if(f.length)redraw()}},250)}},true);
+ if(t.dataset.who74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.who74];if(!x)return;x.who74=t.value;x.wm74=1;redraw()}
+ else if(t.dataset.whon74!==undefined){e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.whon74];if(!x)return;const n=t.value.replace(/\s+/g,' ').trim();x.whoN74=n;if(n.split(' ').length<2)return;x.who74=n;setTimeout(()=>{if(BNK.rows&&document.querySelector('#modalRoot [data-act=bk-go]')){const f=document.querySelectorAll('#modalRoot [data-who74]');if(f.length)redraw()}},250)}},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go74]');if(!b)return;e.preventDefault();const s=[...document.querySelectorAll('#modalRoot [data-who74]')].find(z=>!z.value);if(s){s.scrollIntoView({block:'center'});try{s.focus({preventScroll:true})}catch(x){}}},true);
 const _go=bkGo;bkGo=function(){
  if(!BNK.rows){const b=document.querySelector('#modalRoot [data-act=bk-go]');if(b)document.getElementById('modalRoot').innerHTML='';toast('Операции из этого файла уже обработаны. Если чего-то не хватает, загрузите выписку ещё раз: дублей не будет.',7000);return}
@@ -48133,7 +48144,7 @@ const _go=bkGo;bkGo=function(){
    const P=String(x.o.pur||'').toUpperCase();if(/ЗАРПЛАТ|ЗАРАБОТН/.test(P))return;
    x.advPlan={kind:/КОМАНДИРОВ|СУТОЧН/.test(P)?'trip':'hoz',dest:corp(x)?'corp':'pers',listId:'',parts:[{emp:v,sum:r2(x.amt)}]};if(b&&!multi(ip,b)){(ip.cardWho=ip.cardWho||{})[b]=v}})}catch(e){console.warn('5174 go',e)}
  const r=_go.apply(this,arguments);try{if(!BNK.rows&&OW.length){OW.forEach(x=>{delete (S.bankRules||{})[bkPattern(x.o)]});save()}}catch(e){}return r};
-HELP_ADD['Подотчётное лицо в выписке банка']='<p>Если в выписке есть перевод на корпоративную карту или выдача под отчёт, в строке стоит вид «Выдача под отчёт (подотчётному лицу)», а под ним список «Кому выданы деньги». Выберите человека или впишите ФИО.</p><p>Если в назначении указан номер счёта карты, приложение узнаёт владельца само. Достаточно выбрать лицо один раз: на остальные пополнения этой карты оно подставится и запомнится для следующих выписок.</p><p>Выдача не расход. Сумма видна в «Авансовых отчётах» у этого лица, расходом станут покупки по чекам. Если загрузить ещё и выписку по корпоративной карте, пополнение не задвоится.</p><p>Если деньги выданы нескольким людям, выберите «Несколько лиц»: при внесении приложение предложит разделить сумму.</p>';
+HELP_ADD['Подотчётное лицо в выписке банка']='<p>Если в выписке есть перевод на корпоративную карту или выдача под отчёт, в строке стоит вид «Выдача под отчёт (подотчётному лицу)», а под ним список «Кому выданы деньги». Выберите человека или впишите ФИО.</p><p>Если в назначении указан номер счёта карты, приложение узнаёт владельца само. Чтобы поставить то же лицо на остальные пополнения, нажмите «Поставить так же на остальные». Для следующих выписок оно запомнится.</p><p>Выдача не расход. Сумма видна в «Авансовых отчётах» у этого лица, расходом станут покупки по чекам. Если загрузить ещё и выписку по корпоративной карте, пополнение не задвоится.</p><p>Если деньги выданы нескольким людям, выберите «Несколько лиц»: при внесении приложение предложит разделить сумму.</p>';
 HELP_ORDER[0][1].push('Подотчётное лицо в выписке банка');
 })()}catch(e){console.warn('5174',e)}
 /* ===== 3.1181: несколько карт на одном счёте, карта самого ИП, объединение одного человека ===== */
@@ -48579,6 +48590,301 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
  if(b.dataset.shq86){const [id,v]=b.dataset.shq86.split(':'),[ip,e]=emp(id);if(e)ask(ip,e,+v)}else{const [ip,e]=emp(b.dataset.shf86);if(e){window.setShare86(ip,e,shareOf(e),1);toast('Оклад на полную ставку: '+fmt(e.oklad)+' руб.',4000)}}},true);
 HELP_ADD['Работник на 0,25, 0,5 и другой доле ставки']='<p><b>Где указать.</b> «Зарплата» → «Работники», раскройте работника, блок «Условия оплаты труда», поле «Доля ставки»: 1; 0,75; 0,5; 0,25; 0,125 или своя.</p><p><b>Оклад.</b> Приложение хранит оклад на полную ставку и умножает его на долю. Когда вы выбираете долю, оно спросит, какой оклад введён: за полную ставку или уже за долю. Пример: 140 руб. за 0,25 ставки, на полную это 560 руб., начисляется 140 руб.</p><p><b>Как работает.</b> «Каждый рабочий день, но меньше часов»: 0,25 ставки это 2 часа в день, в табеле дни отмечаются как обычно. «Не все дни недели»: впишите часы по дням, например понедельник 5 и среда 5. Если работник работает по сменному графику, выберите его в поле «График работы».</p><p><b>За что платим.</b> Оклад: по отработанным дням табеля. Суммированный учёт: оклад по отработанным часам. «Почасовая оплата» и «Подневная оплата» в поле «Система оплаты труда»: ставка за час или за день.</p><p>Доля ставки попадает в трудовой договор, приказ, численность и минимальную базу взносов в ПУ-3. Она действует на все месяцы: если ставку меняли в течение года, уже начисленные месяцы проверьте.</p>';HELP_ORDER[0][1].push('Работник на 0,25, 0,5 и другой доле ставки');
 })()}catch(e){console.warn('5186',e)}
+
+/* ===== 5187 (3.1193): личная карточка Т-2: номер страхового свидетельства, увольнение, дозаполнение сразу после загрузки ===== */
+try{(function(){
+const E=x=>esc(String(x==null?'':x)),L_='ABCDEFGHIJKLMNOPQRSTUVWXYZ',REG='ABCHKEM';
+const CY={'А':'A','В':'B','С':'C','Е':'E','Н':'H','К':'K','М':'M','Р':'P','О':'O','І':'I','Т':'T','Х':'X'};
+/* 14 знаков: 7 цифр, буква, 3 цифры, 2 буквы, контрольная цифра (постановление МВД от 18.10.2011 № 345: модуль 10, веса 731) */
+window.idNorm=s=>{let t=String(s==null?'':s).toUpperCase().replace(/[\s\-.]/g,'').replace(/[АВСЕНКМРОІТХ]/g,c=>CY[c]);if(t.length===14)t=t.split('').map((c,i)=>[7,11,12].includes(i)?c:(c==='O'?'0':c==='I'?'1':c)).join('');return t};
+const cd=t=>{let s=0;for(let i=0;i<13;i++){const c=t[i],v=/\d/.test(c)?+c:L_.indexOf(c)+10;s+=v*[7,3,1][i%3]}return s%10};
+window.idCheck=function(raw,bd,sex){const t=window.idNorm(raw);if(!t)return {t,msg:''};if(t.length!==14)return {t,bad:1,msg:'Должно быть 14 знаков, сейчас '+t.length+'.'};
+ if(!/^\d{7}[A-Z]\d{3}[A-Z]{2}\d$/.test(t))return {t,bad:1,msg:'Не похоже на идентификационный номер: 7 цифр, буква, 3 цифры, 2 буквы, цифра.'};
+ const reg=REG.includes(t[7]),sum=cd(t)===+t[13],w=[];
+ if(!reg||!sum){const C=REG.split('').map(c=>t.slice(0,7)+c+t.slice(8)).filter(x=>x!==t&&cd(x)===+x[13]);
+  return {t,bad:1,fix:C.length===1?C[0]:'',msg:(reg?'Не сходится контрольная цифра: в номере опечатка. ':'Буквы '+t[7]+' на восьмом месте не бывает. ')+(C.length===1?'С буквой '+C[0][7]+' номер сходится. Сверьте с паспортом.':'Сверьте номер с паспортом.')}}
+ if(/^[1-6]/.test(t)&&bd){const d=t.slice(1,7);if(d!==bd.slice(8,10)+bd.slice(5,7)+bd.slice(2,4))w.push('дата рождения в номере другая')}
+ if(/^[1-6]/.test(t)&&sex&&((+t[0]%2===1)!==(sex==='м')))w.push('пол в номере другой');
+ return {t,msg:w.length?'Проверьте: '+w.join(', ')+'.':'',ok:!w.length}};
+const CIT=v=>{const s=String(v||'').toLowerCase();if(!s)return '';if(/без гражд/.test(s))return 'лицо без гражданства';for(const [r,n] of [[/беларус|белорус/,'Республика Беларусь'],[/росси/,'Российская Федерация'],[/казахстан/,'Республика Казахстан'],[/армен/,'Республика Армения'],[/к[иы]рг/,'Кыргызская Республика'],[/украин/,'Украина'],[/молдов/,'Республика Молдова'],[/узбек/,'Республика Узбекистан']])if(r.test(s))return n;return v};
+/* ---- чтение карточки ---- */
+const _p=t2Parse;t2Parse=function(aoa){const o=_p.apply(this,arguments);if(!o)return o;try{
+ const R=(aoa||[]).map(r=>(r||[]).map(c=>String(c==null?'':c).replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim())),fi=(re,a)=>{for(let i=a||0;i<R.length;i++)if(R[i].some(c=>re.test(c)))return i;return -1},dq=s=>t2Date(String(s||'').replace(/["«»“”]/g,' ').replace(/\s+/g,' '));
+ let i=fi(/Табельный/i);if(i>=0&&R[i+1])R[i].forEach((l,c)=>{const v=R[i+1][c]||'';if(!v)return;if(/страхового|идентификационн/i.test(l))o.idn=window.idNorm(v);else if(/^Вид работы/i.test(l))o.jtype=/совмест/i.test(v)?'ext':'main'});
+ if(o.pdw)o.pdw=o.pdw.replace(/[¶\s]+$/g,'').trim();if(o.cit)o.cit=CIT(o.cit);
+ const m0=(o.moves||[])[0];if(m0&&m0.base){const m=m0.base.match(/№\s*([^\s,]+)/);if(m)o.pu_hno=m[1];const d=t2Date(m0.base);if(d)o.pu_hdt=d}
+ i=fi(/^Дата увольнения/i);if(i>=0){for(const c of R[i]){const d=dq(c);if(d){o.dismDate=d;break}}}
+ i=fi(/^Приказ \(распоряжение\)/i);if(i>=0){const s=R[i].filter(Boolean).join(' '),m=s.match(/№\s*([^\s"«]+)\s*от/i),d=dq(s);if(d){o.pu_ddt=d;if(m)o.pu_dno=m[1]}}
+ if(o.dismDate){i=fi(/^договора \(увольнения\)/i);if(i>=0){const v=R[i].filter(c=>c&&!/увольнения\)/i.test(c)).join(' ').replace(/^[\s,]+/,'').trim();if(v)o.dismWhy=v}}
+ i=fi(/^Степень родства/i);if(i>=0){const z=fi(/^11\.\s*Паспорт/i,i),K=[];for(let q=i+1;q<(z>0?z:i+12)&&q<R.length;q++){const c=R[q].filter(Boolean);if(c.length>1&&/^(сын|дочь)/i.test(c[0])){const s=c[c.length-1],d=dq(s),y=(s.match(/(19|20)\d{2}/)||[])[0];K.push({d,y:+(d?d.slice(0,4):y||0)})}}
+  if(K.length){const Y=+cur().year,A=K.filter(k=>k.y&&Y-k.y<=18);if(A.length)o.children=A.length;const bd=A.map(k=>k.d?dmy(k.d):'').filter(Boolean);if(bd.length)o.kidsBd=bd.join(', ')}}
+ }catch(e){console.warn('5187 parse',e)}return o};
+/* ---- окно дозаполнения ---- */
+const F=[['fio','ФИО',1],['idn','Идентификационный номер (номер страхового свидетельства)',1],['bd','Дата рождения',1,'d'],['sex','Пол',1],['hire','Дата приёма',1,'d'],['pos','Должность',1],['oklad','Оклад, руб. в месяц',1],
+ ['pds','Паспорт: серия и номер',1],['pdd','Паспорт: дата выдачи',1,'d'],['pdw','Паспорт: кем выдан',1],['reg','Адрес по паспорту',1],
+ ['tab','Табельный номер'],['jtype','Вид работы'],['cit','Гражданство'],['bp','Место рождения'],['liv','Адрес фактический'],['ph','Телефон'],['fam','Семейное положение'],['children','Детей до 18 лет'],['kidsBd','Даты рождения детей через запятую'],['ctype','Вид трудового договора'],['cuntil','Срок договора по',0,'d'],
+ ['pu_hno','Приказ о приёме: номер'],['pu_hdt','Приказ о приёме: дата',0,'d'],['dismDate','Дата увольнения',0,'d'],['pu_dno','Приказ об увольнении: номер'],['pu_ddt','Приказ об увольнении: дата',0,'d'],['dismWhy','Основание увольнения']],FM=new Map(F.map(f=>[f[0],f]));
+const dismF=['dismDate','pu_dno','pu_ddt','dismWhy'];
+const val=(e,k)=>{if(!e)return '';if(k==='jtype')return jtOf(e);if(k==='cit')return CIT(e.cit);if(k==='idn')return window.idNorm(e.idn);const v=e[k];return v===undefined||v===null||(k==='children'&&!+v)||(k==='oklad'&&!(+v>0))?'':String(v)};
+window.empMiss87=e=>F.filter(f=>f[2]&&!(f[0]==='oklad'&&!['oklad',undefined,''].includes(e.sys))&&!val(e,f[0])).map(f=>f[0]);
+function fill(o,ex,fname){const ip=cur(),root=document.getElementById('modalRoot'),V={},src={};
+ F.forEach(([k])=>{const a=val(ex,k),b=o&&o[k]!==undefined&&o[k]!==''?String(o[k]):'';V[k]=a||b;if(ex&&a&&b&&t2Key(a)!==t2Key(b)&&!(k==='idn'&&window.idCheck(b,V.bd||(o&&o.bd)||'',o&&o.sex).bad)&&!(k==='oklad'&&Math.abs(r2(+a*shareOf(ex))-(+b))<0.02))src[k]=b});
+ let sh=ex?shareOf(ex):1,per=!ex||shareOf(ex)===1?1:0,gs=0;const O=+V.oklad||0;
+ if(sh===1&&O>0){let M=0;try{const h=V.hire||'';M=minWageOf(+(h.slice(0,4)||ip.year),+(h.slice(5,7)||1));if(!isFinite(M))M=0}catch(x){}
+  if(M>0&&O<M){gs=M;const s=[.75,.5,.25,.125].find(q=>O/M>=q*0.98&&O/M<=q*1.12);if(s)sh=s}}
+ const inp=k=>{const f=FM.get(k),v=V[k];if(k==='sex')return `<select data-f87="sex"><option value="">не выбран</option><option value="м" ${v==='м'?'selected':''}>мужской</option><option value="ж" ${v==='ж'?'selected':''}>женский</option></select>`;
+  if(k==='jtype')return `<select data-f87="jtype">${Object.entries(JT).map(([a,b])=>`<option value="${a}" ${(v||'main')===a?'selected':''}>${E(b)}</option>`).join('')}</select>`;
+  if(k==='cit')return `<select data-f87="cit"><option value="">не выбрано</option>${selOpts(CIT_LIST,v)}</select>`;
+  if(k==='fam')return `<select data-f87="fam"><option value="">не выбрано</option>${selOpts(FAM_LIST,v)}</select>`;
+  if(k==='ctype')return `<select data-f87="ctype"><option value="">не выбран</option>${selOpts(['на неопределённый срок','на определённый срок','по контракту'],v)}</select>`;
+  return `<input data-f87="${k}" ${f[3]==='d'?'type="date"':k==='oklad'||k==='children'?'inputmode="decimal"':''} value="${E(k==='oklad'?String(v).replace('.',','):v)}">`};
+ const okX=()=>`<div style="margin:8px 0;padding:10px 12px;border:1px solid #D4AF37;border-radius:12px;background:#fffaf0"><label style="margin-top:0">Доля ставки</label><select id="f87s">${[1,.75,.5,.25,.125].concat([1,.75,.5,.25,.125].includes(sh)?[]:[sh]).map(v=>`<option value="${v}" ${sh===v?'selected':''}>${v===1?'1 (полная ставка)':String(v).replace('.',',')+' ставки'}</option>`).join('')}</select><div id="f87p"><label>Оклад выше указан</label><select id="f87m"><option value="1" ${per?'selected':''}>за эту долю ставки</option><option value="0" ${per?'':'selected'}>на полную ставку</option></select></div><div class="hint" id="f87h" style="margin-bottom:0"></div></div>`;
+ const row=k=>`<div style="margin:6px 0"><label>${E(FM.get(k)[1])}</label>${inp(k)}<div data-w87="${k}" style="font-size:12.5px;color:#b00020;margin:2px 0"></div>${src[k]?`<div class="hint" style="margin:2px 0">В файле: ${E(FM.get(k)[3]==='d'?dmy(src[k]):src[k])} <button type="button" class="link" data-t87="${k}">Взять из файла</button></div>`:''}</div>${k==='oklad'?okX():''}`;
+ const req=F.filter(f=>f[2]).map(f=>f[0]),bad=k=>!V[k]||(k==='idn'&&window.idCheck(V.idn,V.bd,V.sex).bad)||(k==='oklad'&&gs>0),miss=req.filter(bad),have=F.map(f=>f[0]).filter(k=>!miss.includes(k)&&V[k]),opt=F.map(f=>f[0]).filter(k=>!miss.includes(k)&&!V[k]&&(!dismF.includes(k)||V.dismDate||ex&&ex.dismDate||k==='dismDate'));
+ const sec=(t,L,op,h)=>L.length?`<details class="noOne" style="margin:10px 0" ${op?'open':''}><summary><b>${t}: ${L.length}</b>${op?'':' <span style="font-size:12.5px;color:#6a5200">нажмите, чтобы раскрыть</span>'}</summary>${h?`<div style="font-size:13px;margin:6px 0">${h}</div>`:''}${L.map(row).join('')}</details>`:'';
+ root.innerHTML=`<div class="modal"><div class="sheet" data-fw87="1" style="max-width:680px"><h2>${fname?'Личная карточка: проверьте и дополните':'Дополнить данные работника'}</h2><div style="font-size:13.5px;margin:4px 0">${fname?'Файл: '+E(fname)+'. '+(ex?'Работник уже есть в приложении, данные дополнят его карточку.':'Будет создан новый работник.'):E(ex.fio)}</div>
+  ${miss.length?sec('Впишите или проверьте',miss,true,'Этого нет в файле или нужно ваше внимание. Можно заполнить сейчас или позже: сохранению это не мешает.'):'<div class="okmsg" style="margin:8px 0">Всё основное заполнено.</div>'}
+  ${sec(fname?'Найдено':'Уже заполнено',have,!!fname,'')}${sec('Можно добавить',opt,false,'')}
+  ${(o&&(o.moves||[]).length)?`<div style="font-size:13px;margin:6px 0">Приёмы и переводы попадут в историю работника: ${o.moves.map(m=>E(dmy(m.date)+' '+m.pos+(m.oklad?', '+fmt(m.oklad)+' руб.':''))).join('; ')}.</div>`:''}
+  <div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="red" id="f87ok">${ex?'Сохранить':'Создать работника'}</button><button type="button" class="ghost" id="f87no">Отмена</button></div></div></div>`;
+ const $q=s=>root.querySelector(s),rd=k=>{const x=$q('[data-f87="'+k+'"]');return x?x.value.trim():''};
+ const chk=()=>{F.forEach(([k])=>{const w=$q('[data-w87="'+k+'"]');if(!w)return;let t='',b='';const v=rd(k);if(k==='idn'&&v){const c=window.idCheck(v,rd('bd'),rd('sex'));t=c.msg;if(c.fix)b=' <button type="button" class="link" data-x87="'+c.fix+'">Исправить на '+c.fix+'</button>'}else if(v||k==='fio')t=k==='sex'||(k==='bd'&&!v)?'':t2Warn(k,v);
+   if(k==='dismDate'&&v&&rd('hire')&&v<rd('hire'))t='Увольнение раньше приёма.';w.innerHTML=E(t)+b});
+  const s=+$q('#f87s').value,p=$q('#f87m').value==='1',O1=num(rd('oklad'))||0;$q('#f87p').style.display=s<1?'':'none';
+  $q('#f87h').innerHTML=!(O1>0)?'':s<1?`На полную ставку <b>${fmt(p?r2(O1/s):O1)}</b> руб., начисляется за полный месяц <b>${fmt(p?r2(r2(O1/s)*s):r2(O1*s))}</b> руб.`:(gs>0&&O1<gs?`Оклад ниже минимальной зарплаты на дату приёма (${fmt(gs)} руб.). Скорее всего, это неполная ставка: выберите её долю.`:'');
+  if(gs>0&&s<1)$q('#f87h').innerHTML+=` Доля предложена по минимальной зарплате на дату приёма (${fmt(gs)} руб.), сверьте с приказом.`};
+ root.querySelector('.sheet').addEventListener('input',chk);root.querySelector('.sheet').addEventListener('change',chk);chk();
+ root.querySelector('.sheet').addEventListener('click',ev=>{const a=ev.target.closest('[data-t87]'),b=ev.target.closest('[data-x87]');if(a){ev.preventDefault();$q('[data-f87="'+a.dataset.t87+'"]').value=src[a.dataset.t87];chk()}else if(b){ev.preventDefault();$q('[data-f87="idn"]').value=b.dataset.x87;chk()}});
+ $q('#f87no').onclick=()=>{root.innerHTML=''};
+ $q('#f87ok').onclick=()=>{const N={};F.forEach(([k])=>{N[k]=rd(k)});if(!N.fio){toast('Укажите ФИО',4000);return}
+  N.idn=window.idNorm(N.idn);const O2=N.oklad?num(N.oklad):0;if(N.oklad&&!(O2>=0)){toast('Оклад должен быть числом',4000);return}
+  let e=ex;if(!e){e={id:uid(),fio:N.fio,idn:'',pos:'',oklad:0,sys:'oklad',mainJob:true,jtype:'main',share:'1',wtime:'full',remote:'',selfCat:'216',children:0,dependants:0,single:false,allow:[],hold:[],oklads:[],cats:[],hist:[]};ip.staff=ip.staff||[];ip.staff.push(e)}
+  F.forEach(([k])=>{if(k==='oklad'||k==='children'||k==='jtype')return;if(N[k])e[k]=N[k];else if(e[k])e[k]=''});if(!N.dismDate){delete e.dismDate;delete e.dismWhy}
+  if(N.jtype!==jtOf(e)){e.jtype=N.jtype;e.mainJob=N.jtype==='main'}e.children=parseInt(N.children)||0;if(O2>0)e.oklad=r2(O2);
+  if(e.pds&&(!e.pdoc||/^паспорт /.test(e.pdoc)&&!e.pdt))e.pdoc='паспорт '+e.pds+(e.pdw?', выдан '+e.pdw:'')+(e.pdd?' '+dmy(e.pdd):'');
+  e.hist=e.hist||[];((o&&o.moves)||[]).forEach(m=>{const t='Из личной карточки Т-2: '+(m.unit?m.unit+', ':'')+m.pos+(m.oklad?', оклад '+fmt(m.oklad)+' руб.':'')+(m.base?', '+m.base:'');if(!e.hist.some(h=>h.text===t&&h.date===m.date))e.hist.push({id:uid(),date:m.date,kind:'Приём или перевод',text:t,src:'t2'})});
+  const s=+$q('#f87s').value,p=$q('#f87m').value==='1';root.innerHTML='';ui.eo=ui.eo||{};ui.eo[e.id]=1;
+  if(s!==shareOf(e)||(s<1&&p))window.setShare86(ip,e,s,s<1&&p&&O2>0?1:0);else{save();render(true)}
+  const M=window.empMiss87(e).map(k=>FM.get(k)[1]),c=window.idCheck(e.idn,e.bd,e.sex);
+  root.innerHTML=`<div class="modal"><div class="sheet"><h2>${ex?'Данные сохранены':'Работник добавлен'}</h2><p><b>${E(e.fio)}</b>${e.pos?', '+E(e.pos):''}${e.dismDate?', уволен(а) '+dmy(e.dismDate):''}. Оклад за полный месяц ${fmt(r2((+e.oklad||0)*shareOf(e)))} руб.${shareOf(e)<1?' ('+String(shareOf(e)).replace('.',',')+' ставки)':''}</p>${M.length?`<p>Осталось заполнить: ${E(M.join('; '))}.</p>`:''}${c.bad?`<div class="warn amber">Идентификационный номер: ${E(c.msg)}</div>`:''}<div style="display:grid;gap:8px;margin-top:10px"><button type="button" class="red" data-act="close">Готово</button><button type="button" class="ghost" id="f87t">Загрузить следующую карточку</button><button type="button" class="ghost" id="f87c">Открыть полную карточку</button></div></div></div>`;
+  $q('#f87c').onclick=()=>{root.innerHTML='';empForm(e)};$q('#f87t').onclick=()=>{root.innerHTML='';t2Open()}}}
+window.empFill87=fill;
+t2Preview=function(o,fname){const ip=cur(),ex=(ip.staff||[]).find(e=>o.idn&&window.idNorm(e.idn)===o.idn)||(ip.staff||[]).find(e=>t2Key(e.fio)===t2Key(o.fio));fill(o,ex||null,fname)};
+/* ---- карточка работника: чего не хватает ---- */
+const _et=empTerms;empTerms=function(ip,e){let h=_et.apply(this,arguments);try{const M=window.empMiss87(e),c=window.idCheck(e.idn,e.bd,e.sex);if(M.length||c.bad)h=`<div class="card w noprint" style="margin:8px 0;border-left:4px solid #D4AF37"><b>${M.length?'Не заполнено':'Проверьте идентификационный номер'}</b><div style="font-size:13px;margin:4px 0 8px">${M.length?E(M.map(k=>FM.get(k)[1]).join('; '))+'.':''}${c.bad?(M.length?' Идентификационный номер: ':'')+E(c.msg):''}</div><button type="button" class="sm" data-fill87="${e.id}">Дополнить сейчас</button></div>`+h}catch(x){console.warn('5187 card',x)}return h};
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-fill87]');if(!b)return;ev.preventDefault();ev.stopPropagation();const e=(cur().staff||[]).find(x=>x.id===b.dataset.fill87);if(e)fill(null,e,'')},true);
+/* полная форма: подсказка под номером */
+document.addEventListener('input',ev=>{const t=ev.target;if(!t||t.name!=='idn'||!t.closest('#ef'))return;let d=t.parentElement.querySelector('.idw87');if(!d){d=document.createElement('div');d.className='idw87';d.style.cssText='font-size:12.5px;color:#b00020;margin:2px 0';t.insertAdjacentElement('afterend',d)}const f=t.form;d.textContent=window.idCheck(t.value,f.bd&&f.bd.value,'').msg},true);
+/* русские буквы в уже сохранённых номерах меняем на такие же латинские */
+let last=0;const _r=render;render=function(){try{const t=Date.now();if(t-last>3000){last=t;let n=0;((cur()||{}).staff||[]).forEach(e=>{if(e.idn&&/[А-Яа-яІі]/.test(e.idn)){const v=window.idNorm(e.idn);if(v!==e.idn){e.idn=v;n++}}});if(n)save()}}catch(x){}return _r.apply(this,arguments)};
+/* сколько человек работают одновременно */
+window.empSim87=ip=>{const S=(ip.staff||[]).filter(e=>!e.civil),y=String(ip.year);let mx=0;for(let m=1;m<=12;m++){const a=y+'-'+String(m).padStart(2,'0')+'-01',b=y+'-'+String(m).padStart(2,'0')+'-31';mx=Math.max(mx,S.filter(e=>(!e.hire||e.hire<=b)&&(!e.dismDate||e.dismDate>=a)).length)}return mx};
+HELP_ADD['Личная карточка Т-2 из 1С: загрузка и дозаполнение']='<p>«Зарплата» → «Работники» → «Загрузить файл из 1С», выберите личную карточку в Excel. Приложение прочитает ФИО, номер страхового свидетельства (он же идентификационный номер), табельный номер, пол, дату и место рождения, гражданство, паспорт, адреса, приём, должность, оклад, приказы и увольнение.</p><p>Вверху окна «Впишите или проверьте» то, чего нет в файле. Заполните сразу или нажмите «Создать работника» и вернитесь позже: в карточке работника будет список недостающего и кнопка «Дополнить сейчас».</p><p><b>Идентификационный номер.</b> Русские буквы заменяются на латинские, проверяется контрольная цифра. Если в номере опечатка, приложение скажет об этом. Исправленный вариант всегда сверяйте с паспортом.</p><p><b>Оклад и ставка.</b> Если оклад ниже минимальной зарплаты на дату приёма, приложение предложит долю ставки. Сверьте её с приказом о приёме.</p><p>Уволенных тоже можно загружать: дата увольнения возьмётся из карточки, начислений после неё не будет. Месяцы приёма и увольнения считаются по фактическим рабочим дням.</p>';HELP_ORDER[0][1].push('Личная карточка Т-2 из 1С: загрузка и дозаполнение');
+})()}catch(e){console.warn('5187',e)}
+
+/* ===== 5187 (3.1193), часть 2: налоги и взносы в выписке, пополнение корпоративной карты ===== */
+try{(function(){
+const E=x=>esc(String(x==null?'':x)),KEYS=['fz','pn','bg','fzip','pnip','adv','oth'],LB={fz:'Взносы в ФСЗН за работников',pn:'Подоходный налог с работников (налоговый агент)',bg:'Взносы в Белгосстрах за работников',fzip:'Взносы в ФСЗН за себя (ИП)',pnip:'Подоходный налог ИП с предпринимательской деятельности',adv:'Рекламный сбор',oth:'Другой налог или платёж в бюджет'};
+/* вид по назначению: TAXS 190102 - платёж в ФСЗН, 190101 - остальные платежи в бюджет; MM04 - месяц, QTR1 - квартал */
+window.taxKind87=function(o){const cp=String((o&&o.cp)||'').toUpperCase().replace(/Ё/g,'Е'),P=String((o&&o.pur)||'').toUpperCase().replace(/Ё/g,'Е'),T=cp+' '+P;
+ const tx=/(^|[\s,;])(TAXS|VATX|WHLD)\s*\d/.test(P),bud=tx||/ФСЗН|ФОНД\S* СОЦИАЛЬН|МИНИСТЕРСТВ\S*\s+ФИНАНС|МИНФИН|КАЗНАЧЕЙСТВ|ИНСПЕКЦИ|ИМНС|\bМНС\b/.test(cp);
+ if(/БЕЛГОССТРАХ/.test(cp)||(/БЕЛГОССТРАХ|НЕСЧАСТН\S*\s+СЛУЧА|ПРОФ\S*\s+ЗАБОЛЕВАН/.test(P)&&/ВЗНОС|СТРАХ/.test(P)))return 'bg';
+ if(!bud)return '';
+ const mon=/(^|[^A-Z])MM\d\d/.test(P)||/ЗА\s+(ЯНВАР|ФЕВРАЛ|МАРТ|АПРЕЛ|МА[ЙЯ]|ИЮН|ИЮЛ|АВГУСТ|СЕНТЯБР|ОКТЯБР|НОЯБР|ДЕКАБР)/.test(P),qtr=/QTR\d|КВАРТАЛ/.test(P);
+ const emp=/РАБОТНИК|РАБОТАЮЩ|НАЕМН|СОТРУДНИК|ЗАРПЛАТ|ЗАРАБОТН|НАЛОГОВ\S*\s+АГЕНТ/.test(P),own=!emp&&/ЗА ИП(?![А-Я])|ЗА СЕБЯ|САМОСТОЯТЕЛЬНО|ПРЕДПРИНИМАТЕЛЬСК|ОТ ПРЕДПР/.test(P);
+ if(/TAXS\s*190102/.test(P)||/СТРАХОВ\S*\s+ВЗНОС|ФСЗН|СОЦИАЛЬН\S*\s+ЗАЩИТ|ПЕНСИОННО\S*\s+СТРАХ|ВЗНОС\S*\s+В\s+ФОНД/.test(P)||/ФСЗН|ФОНД\S* СОЦИАЛЬН/.test(cp)){if(emp||mon&&!own)return 'fz';if(own)return 'fzip';
+  return !qtr&&/ЗА\s+20\d\d\s*Г|ЗА ГОД|-01-01,\s*20\d\d-12-31/.test(P)?'fzip':'fz'}
+ if(/РЕКЛАМН/.test(P))return 'adv';
+ if(/ПОДОХОДН/.test(P))return emp?'pn':own?'pnip':mon&&!qtr?'pn':qtr?'pnip':'';
+ if(tx&&/НДС|ДОБАВЛЕНН|ЕДИН\S*\s+НАЛОГ|ЗЕМЕЛЬН|НЕДВИЖИМ|ТРАНСПОРТН|ЭКОЛОГ|УПРОЩЕНН|УСН|ГОСПОШЛИН|ПОШЛИН|ПРОФЕССИОНАЛЬНЫЙ/.test(P))return 'oth';
+ return ''};
+/* услуга, в тексте которой только упомянут фонд или налог (сертификат для работы с ФСЗН, семинар по НДС): это расчёты с поставщиком */
+const BUDCP=/ФСЗН|ФОНД\S* СОЦИАЛЬН|МИНИСТЕРСТВ\S*\s+ФИНАНС|МИНФИН|КАЗНАЧЕЙСТВ|ИНСПЕКЦИ|ИМНС|ТАМОЖ|БЕЛГОССТРАХ/;
+window.isSvc87=function(o){const cp=String((o&&o.cp)||'').toUpperCase().replace(/Ё/g,'Е'),P=String((o&&o.pur)||'').toUpperCase().replace(/Ё/g,'Е');
+ if(BUDCP.test(cp)||/(^|[\s,;])(TAXS|VATX|WHLD)\s*\d/.test(P))return false;
+ if(/СЕРТИФИКАТ|КЛЮЧЕВ|НОСИТЕЛ|ЭЦП|ЭЛЕКТРОНН\S*\s+(ЦИФРОВ|УСЛУГ|ПОДПИС)|ПРОГРАММ|СЕМИНАР|ВЕБИНАР|ОБУЧЕН|КОНСУЛЬТ|СОПРОВОЖД|БЛАНК|ПОДПИСК/.test(P)||/НАЦИОНАЛЬН\S*\s+ЦЕНТР|НЦЭУ/.test(cp))return true;
+ return /^OTHR/.test(P)&&!/(СТРАХОВ|ОБЯЗАТЕЛЬН)\S*\s+(\S+\s+)?ВЗНОС|ВЗНОС\S*\s+(В|НА|ЗА)\s|(УПЛАТА|ПЕРЕЧИСЛЕН\S*|ПОДОХОДН\S*|ЕДИН\S*|РЕКЛАМН\S*)\s+(НАЛОГ|СБОР|ВЗНОС|НДС)|ПОДОХОДН/.test(P)&&/УСЛУГ|РАБОТ|ТОВАР|ДОГОВОР|СЧЕТ|НАКЛАДН/.test(P)};
+const _bt=bkTaxParty;bkTaxParty=function(ip,o){try{if(!(o&&o.k>0)){const m=((ip||{}).taxRule87||{})[bkPattern(o)];if(m&&TAXP[m])return {tp:m};if(window.isSvc87(o))return null;if(!bkPcode(o)){const k=window.taxKind87(o);if(k)return {tp:k}}}}catch(e){}return _bt.apply(this,arguments)};
+const noteOf={fz:'Взносы в ФСЗН за работников.',pn:'Подоходный налог, удержанный из зарплаты работников.',bg:'Взносы в Белгосстрах за работников.',fzip:'Взносы в ФСЗН за ИП.',oth:'Налог или платёж в бюджет: проверьте вид.'};
+const EMP=['fz','pn','bg'];
+/* налоги и взносы за работников: расход, галочка стоит сразу; когда есть начисления, в книгу идёт оплаченное в пределах начисленного (учёт по расчётам), дубля нет */
+const setKind=x=>{const k=x.cr||x.dup?'':(KEYS.find(q=>TAXP[q]===x.stp)||'');if(x.k87===k)return;const first=x.k87===undefined;x.k87=k;if(EMP.includes(k)){if(expOff(cur()))return;x.kind='exp';x.on=true;x.nc=false;x.ask=false;x.expSkip=0;x.note=noteOf[k]+' Это расход, документ от поставщика не нужен. Когда зарплата начислена, в книгу попадёт оплаченное в пределах начисленного, остальное останется предоплатой.'}else if(k&&!first){x.kind='skip';x.on=false;x.ask=false;x.note=(noteOf[k]||(k==='pnip'?'Подоходный налог ИП: не расход.':'Налог или сбор: проверьте вид.'))+(k==='adv'||k==='oth'?' Если этот платёж уменьшает доход, выберите «Расход по деятельности».':'')}};
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(r&&!(o.k>0)&&!/^По вашему/.test(r.note||'')){const t=bkTaxParty(ip,o),k=t&&t.tp;
+ if(k&&noteOf[k]&&/^Подоходный налог ИП/.test(r.note||'')){r.nc=false;r.ask=false;  r.kind='skip';r.note=noteOf[k]+(k==='fzip'?' Расход посчитается сам по записи в расчётах.':'')}}}catch(e){}return r};
+/* строка выписки: вид налога и пополнение карты */
+const iban=x=>(String(x.o.pur||'').toUpperCase().replace(/\s/g,'').match(/BY\d{2}[A-Z]{4}\d{4}[A-Z0-9]{16}/)||[''])[0],corp=x=>/(^|[^А-ЯЁ])(БПК|КОРП\.?|КОРПОРАТИВН[А-ЯЁ]*)($|[^А-ЯЁ])/.test(String(x.o.pur||'').toUpperCase()),isOut=x=>x.kind==='adv'&&!x.cr&&!x.dup;
+const same=x=>{const b=iban(x);return b?BNK.rows.filter(z=>z!==x&&isOut(z)&&iban(z)===b&&z.who74!==x.who74):[]};
+const _show=bkShow;bkShow=function(){try{(BNK.rows||[]).forEach(setKind)}catch(e){console.warn('5187 kind',e)}const r=_show.apply(this,arguments);try{const root=document.getElementById('modalRoot'),R=BNK.rows;if(!R)return r;
+ R.forEach((x,i)=>{const st=root.querySelector('select[data-bkr="'+i+'"][data-bkf="stp"]'),kd=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');
+  if(st&&!x.cr&&!x.dupSt){const cur0=KEYS.find(k=>TAXP[k]===x.stp);if(x.taxTp||cur0){[...st.options].forEach(o=>{if(KEYS.some(k=>TAXP[k]===o.value))o.remove()});const g=document.createElement('optgroup');g.label='Налоги и взносы';KEYS.forEach(k=>{const o=document.createElement('option');o.value=TAXP[k];o.textContent=LB[k];if(k===cur0)o.selected=true;g.appendChild(o)});st.insertBefore(g,st.firstChild)}}
+  if(kd&&isOut(x)&&corp(x)){const o=kd.querySelector('option[value="adv"]');if(o)o.textContent='Зачисление на корпоративную карту (хозяйственные расходы)'}
+  const box=root.querySelector('[data-who74="'+i+'"]');if(box&&isOut(x)&&x.who74&&!/^#(new|many)$/.test(x.who74)){const n=same(x).length;if(n)box.insertAdjacentHTML('afterend','<button type="button" class="sm" data-all87="'+i+'" style="margin-top:6px">Поставить так же на остальные пополнения этого счёта: '+n+'</button>')}});
+ }catch(e){console.warn('5187 show',e)}return r};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-all87]');if(!b||!BNK.rows)return;e.preventDefault();e.stopPropagation();const x=BNK.rows[+b.dataset.all87],L=same(x);L.forEach(z=>{z.who74=x.who74;z.whoN74=x.whoN74});const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0;bkShow();const q=document.querySelector('#modalRoot .sheet');if(q)q.scrollTop=y;toast('Отмечено строк: '+(L.length+1),3000)},true);
+const _go=bkGo;bkGo=function(){const ip=cur(),MB=new Set(),TK={};try{(BNK.rows||[]).forEach(x=>{const k=KEYS.find(q=>TAXP[q]===x.stp);
+   if(k&&!x.cr){if(x.stpAuto===false&&k!==x.taxTp){(ip.taxRule87=ip.taxRule87||{})[bkPattern(x.o)]=k}x.taxTp=k;TK[x.key]=k}
+   else if(!k&&x.stpAuto===false)x.taxTp='';
+   if(isOut(x)&&x.on){const b=iban(x);if(b){const S1=BNK.rows.filter(z=>isOut(z)&&z.on&&iban(z)===b&&z.who74&&z.who74[0]!=='#'||isOut(z)&&z.on&&iban(z)===b&&z.who74==='#own').map(z=>z.who74);if(new Set(S1).size>1)MB.add(b)}}})}catch(e){console.warn('5187 go',e)}
+ const SV=new Set((BNK.rows||[]).filter(x=>!x.cr&&!x.taxTp&&window.isSvc87(x.o)&&!/ТОВАР|МАТЕРИАЛ|СЫРЬ/.test(String(x.o.pur||'').toUpperCase())&&/ФСЗН|СОЦИАЛЬН|НАЛОГ|БЕЛГОССТРАХ/.test(String(x.o.pur||'').toUpperCase())).map(x=>x.key));const r=_go.apply(this,arguments);
+ try{if(!BNK.rows){const EC={fz:'fszn',fzip:'fszn',bg:'bgs',pn:'pay'};let n=0;(ip.ops||[]).forEach(o=>{const k=o.bankKey&&TK[o.bankKey];if(k&&EC[k]&&o.kind==='exp'&&!o.ec){o.ec=EC[k];n++}else if(o.bankKey&&SV.has(o.bankKey)&&!o.ec){o.ec='svc';n++}});
+  /* одним счётом пользуются несколько держателей: владельца за ним не закрепляем */
+  MB.forEach(b=>{if(ip.cardWho)delete ip.cardWho[b];const a=finOf(ip).acc.find(z=>z.card&&String(z.num||'').replace(/\s/g,'')===b);if(a){a.multi76=1;delete a.own76;a.emp='';a.name='Счёт корпоративных карт …'+b.slice(-4)}n++});if(n)save()}}catch(e){console.warn('5187 go2',e)}return r};
+/* проверки зарплатного раздела: услуга поставщика не считается взносом */
+const _ak=auKind;auKind=function(o){return o&&o.ec==='svc'&&/ФСЗН|СОЦИАЛЬН|НАЛОГ/i.test(o.text||'')?'sup':_ak.apply(this,arguments)};
+/* уже внесённые платежи, ошибочно попавшие в подоходный налог ИП */
+window.taxFix87=function(ip){let n=0;const MV=new Map((((ip&&ip.fin)||{}).mv||[]).filter(m=>m.key).map(m=>[m.key,m]));((ip&&ip.settle)||[]).forEach(e=>{if(e.kind!=='pay'||!['fz','fzip','pn','bg','oth'].includes(e.tp)||!e.bankKey||!e.pur||e.s87)return;e.s87=1;const m=MV.get(e.bankKey);if(!m||!m.cp||!window.isSvc87({cp:m.cp,pur:e.pur}))return;const L=TAXP_L[e.tp];delete e.tp;e.party=(cpMatch(ip,m.cp)||{}).name||m.cp;try{cpUpsert(ip,e.party,'','supplier')}catch(x){}e.doc=String(e.doc||'').replace('Уплата: '+L.toLowerCase()+', ','');(ip.ops||[]).forEach(o=>{if(o.bankKey===e.bankKey){o.party=e.party;o.ec='svc'}});n++});((ip&&ip.settle)||[]).forEach(e=>{if(e.kind!=='pay'||e.tp!=='pnip'||!e.bankKey||!e.pur||e.t87)return;e.t87=1;const o={pur:e.pur,cp:'',d:e.sum};if(bkPcode(o))return;const k=window.taxKind87(o);if(!k||k==='pnip')return;e.tp=k;e.party=TAXP[k];e.doc=String(e.doc||'').replace(TAXP_L.pnip.toLowerCase(),TAXP_L[k].toLowerCase());n++});return n};
+let last=0;const _r=render;render=function(){try{const t=Date.now();if(t-last>3000){last=t;const n=window.taxFix87(cur());if(n){save();setTimeout(()=>toast('Исправлен вид платежей в бюджет и фонды: '+n+'. Проверьте в «Расчётах».',8000),600)}}}catch(e){console.warn('5187 tax',e)}return _r.apply(this,arguments)};
+HELP_ADD['Выписка: ФСЗН, подоходный и Белгосстрах за работников']='<p>Приложение читает назначение платежа и само ставит вид:</p><ul><li><b>Взносы в ФСЗН за работников:</b> код 03511 или TAXS 190102, слова «страховые взносы», «ФСЗН» и период в один месяц;</li><li><b>Подоходный налог с работников:</b> код 0101, слова «с работников», «налоговый агент», «из зарплаты» или период в один месяц;</li><li><b>Белгосстрах:</b> получатель «Белгосстрах» или страхование от несчастных случаев;</li><li><b>За самого ИП:</b> коды 03512 и 0102, подоходный налог за квартал, взносы за год.</li></ul><p>Если фонд или налог только упомянут в услуге (например, продление сертификата для работы с ФСЗН у НЦЭУ), это оплата поставщику: она идёт в расчёты с ним и ждёт акт.</p><p>Если вид определён неверно, выберите нужный в первом списке строки: налоги и взносы стоят в нём первыми. Выбор запомнится для таких же платежей.</p><p>Платежи за работников сразу отмечены галочкой как «Расход по деятельности». Когда зарплата за месяц начислена, в книгу попадёт оплаченное в пределах начисленного, а переплата останется предоплатой в «Расчётах». Дважды расход не посчитается.</p>';
+HELP_ADD['Выписка: пополнение корпоративной карты']='<p>Перевод со счёта на корпоративную карту не расход. В строке выписки стоит вид «Зачисление на корпоративную карту (хозяйственные расходы)», ниже выберите, кому зачислены деньги.</p><p><b>Карта самого ИП:</b> деньги остаются деньгами ИП, меняется только место: со счёта на карту. Авансовый отчёт не нужен. Расходом станут покупки по карте, когда к ним есть чек или накладная.</p><p><b>Карта у подотчётного лица:</b> сумма станет его долгом, пока он не отчитается чеками.</p><p>Если к одному счёту привязаны карты разных людей, сначала загрузите выписку по корпоративной карте: по ней приложение узнает, кому пришла каждая сумма. Без неё выбирайте человека в каждой строке или нажмите «Поставить так же на остальные».</p>';
+HELP_ORDER[0][1].push('Выписка: ФСЗН, подоходный и Белгосстрах за работников','Выписка: пополнение корпоративной карты');
+})()}catch(e){console.warn('5187b',e)}
+
+/* ===== 5187 (3.1193), часть 3: торговая выручка, сданная из кассы на счёт ===== */
+try{(function(){
+const K='cash_in',U=x=>String(x||'').toUpperCase().replace(/Ё/g,'Е'),eq=(a,b)=>Math.abs((+a||0)-(+b||0))<0.005,dd=(a,b)=>Math.abs((new Date(a)-new Date(b))/864e5);
+BK_KINDS_BASE.push([K,'Выручка из кассы сдана в банк (не доход: доход уже по кассе)']);
+const isCI=o=>{const P=U(o.pur);return o.k>0&&/ТОРГОВ\S*\s+ВЫРУЧК|ИНКАСС|(СДАЧА|СДАНА|ВЗНОС|ВНЕСЕН\S*|ЗАЧИСЛЕН\S*|ПРИЕМ|НАЛИЧН\S*)\s+(\S+\s+){0,3}ВЫРУЧК|ВЫРУЧК\S*\s+(\S+\s+){0,2}(НАЛИЧН|ИЗ КАССЫ)/.test(P)&&!/ЭКВАЙР|РАСЧЕТ С ОТС|КОМИССИЯ БАНКА|КАРТОЧК|ВОЗМЕЩЕНИ/.test(P)};
+const regD=(o,d0)=>{const m=String(o.pur||'').match(/регистрации\s+платеж\S*\s+(\d{2})\.(\d{2})\.(\d{4})/i),d=d0||bkDate(o.dt);if(!m)return d;const q=m[3]+'-'+m[2]+'-'+m[1];return q<=d&&dd(q,d)<=7?q:d};
+/* есть ли в кассе выручка перед этой датой: отчёт № 35 или приходный ордер */
+const hasRev=(ip,d)=>(ip.retRep||[]).some(r=>r.date<=d&&dd(r.date,d)<=45)||(ip.prn||[]).some(r=>r.type==='pko'&&r.date<=d&&dd(r.date,d)<=45&&!/ПОДОТЧ|АВАНС/.test(U((r.v||{}).basisDoc)));
+const anyCash=ip=>(ip.retRep||[]).length>0;
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(!r)return r;const mine=/^По вашему/.test(r.note||'');if(r.kind===K||(isCI(o)&&(!mine||anyCash(ip)))){r.kind=K;r.nc=false;r.ask=false;r.tr=false;r.split=null;r.note=''}}catch(e){}return r};
+const rkoOf=(ip,key)=>(ip.prn||[]).find(r=>r.bk87===key);
+const _show=bkShow;bkShow=function(){const ip=cur();try{(BNK.rows||[]).forEach(x=>{if(x._ci&&x.kind==='skip'&&!x.dup){x.kind=K;x.on=true}if(x.kind===K){if(!x.dup&&rkoOf(ip,x.key)){x.dup=true;x.dupSt=true;x.on=false}x.stp='';x.taxTp='';x.bankTp='';x.acqRow=false;x.isAcq=false;x.ask=false;x.nc=false}})}catch(e){}
+ const r=_show.apply(this,arguments);try{const root=document.getElementById('modalRoot');(BNK.rows||[]).forEach((x,i)=>{const s=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');if(!s)return;if(!x.cr){[...s.options].forEach(o=>{if(o.value===K)o.remove()});return}
+  if(x.kind!==K||x.dup)return;const st=root.querySelector('select[data-bkr="'+i+'"][data-bkf="stp"]');if(st)st.style.display='none';const d=regD(x.o),ok=hasRev(ip,d);
+  s.insertAdjacentHTML('afterend','<div style="margin-top:6px;padding:8px 10px;border:1px solid '+(ok?'#2e7d32':'#D4AF37')+';border-radius:10px;background:'+(ok?'#f3faf4':'#fffaf0')+';font-size:13px;line-height:1.4;color:#333">Касса уменьшится на '+fmt(x.amt)+', счёт увеличится на ту же сумму. В кассу запишется расходный ордер от '+dmy(d)+'. Второго дохода не будет.'+(ok?'':'<br><b style="color:#8a5a00">Выручки за эти дни в кассе ещё нет. Загрузите отчёт № 35, иначе доход не попадёт в книгу. Порядок загрузки не важен.</b>')+'</div>')})}catch(e){console.warn('5187 ci',e)}return r};
+function link(ip,key,sum,d,doc,bank){const a=cashAcc(ip,true),free=(ip.prn||[]).find(r=>r.type==='rko'&&!r.bk87&&!r.retKey&&eq(num((r.v||{}).sum),sum)&&dd(r.date,d)<=5&&/БАНК|ВЫРУЧК|ИНКАСС|РАСЧЕТН\S* СЧЕТ/.test(U(((r.v||{}).basisDoc||'')+' '+((r.v||{}).basis||'')+' '+((r.v||{}).from||''))));
+ if(free){free.bk87=key;return 0}
+ /* сдача, внесённая в кассу вручную, второй раз не вычитается */
+ const h=finOf(ip).mv.find(m=>m.acct===a.id&&m.dir==='out'&&!m.pair&&eq(m.sum,sum)&&dd(m.date,d)<=5&&(m.cat==='out_bank'||/банк|выручк|инкасс/i.test(m.text||'')));if(h){h.pair=key;return 0}
+ (ip.prn=ip.prn||[]).push({id:uid(),type:'rko',date:d,no:prnNo(ip,'rko',d),cashId:a.id,bk87:key,v:{from:bank||'Обслуживающий банк',basisDoc:'Сдача торговой выручки в банк'+(doc?', выписка, документ № '+doc:''),sum:String(r2(sum)).replace('.',','),corr:'51',appl:'',doc:''},rows:[{}]});return 1}
+const mark=(ip,key)=>{ip.mvIgn=ip.mvIgn||{};ip.mvIgn[key]=1;const m=finOf(ip).mv.find(q=>q.key===key);if(m)m.cat='own'};
+const _go=bkGo;bkGo=function(){const ip=cur();(BNK.rows||[]).forEach(x=>{if(x.dup)return;if(x.kind===K&&x.on){x._ci=1;x.kind='skip';x.on=false;x.stp='';x.stpAuto=true;x.taxTp='';x.bankTp='';x.note='Выручка из кассы сдана в банк'}else if(x._ci&&x.kind!=='skip')x._ci=0});
+ const L=(BNK.rows||[]).filter(x=>x._ci&&!x.dup),r=_go.apply(this,arguments);if(BNK.rows||!L.length)return r;
+ try{let n=0,s=0,no=0;S.bankRules=S.bankRules||{};L.sort((a,b)=>bkDate(a.o.dt).localeCompare(bkDate(b.o.dt))).forEach(x=>{const d=regD(x.o);n+=link(ip,x.key,x.amt,d,x.o.doc,(x.o.cp||'').slice(0,80));mark(ip,x.key);s=r2(s+x.amt);if(!hasRev(ip,d))no++;S.bankRules[bkPattern(x.o)]=K});
+  save();render(true);const sh=document.querySelector('#modalRoot .sheet h2');if(sh)sh.insertAdjacentHTML('afterend','<div class="card" style="border-left:4px solid '+(no?'#D4AF37':'#2e7d32')+';margin:8px 0;font-size:14px;line-height:1.45">Выручка из кассы сдана в банк: '+L.length+' на '+fmt(s)+' руб. Касса уменьшена, счёт увеличен, вторым доходом это не стало.'+(no?' <b>По '+no+' из них в кассе ещё нет выручки: загрузите отчёт № 35 за эти дни.</b>':'')+'</div>')}catch(e){console.warn('5187 ci go',e)}return r};
+/* уже внесённые как доход: исправляем, только когда за эти дни есть отчёт № 35 */
+window.cashFix87=function(ip){if(!ip||!anyCash(ip))return 0;let n=0;const RP=ip.retRep.filter(r=>r.book&&r.book!=='skip');if(!RP.length)return 0;
+ (ip.ops||[]).slice().forEach(o=>{if(!o.bankKey||!/^inc/.test(o.kind)||o.derived||o.cd||o.docId||o.prnId||o.cdRef||o.saleLink||o.docRef||o.keep87||o.k35||(o.cur&&o.cur!=='BYN'))return;if(!isCI({k:o.sum,pur:o.text}))return;if(!RP.some(r=>r.date<=o.date&&dd(r.date,o.date)<=45&&(+r.cash||0)>0))return;
+  if(!rkoOf(ip,o.bankKey))link(ip,o.bankKey,o.sum,regD({pur:o.text},o.date),o.docNo||'',o.party||'');mark(ip,o.bankKey);ip.ops=ip.ops.filter(q=>q!==o);ip.settle=(ip.settle||[]).filter(e=>e.bankKey!==o.bankKey);n++});return n};
+let last=0;const _r=render;render=function(){try{const t=Date.now();if(t-last>3000){last=t;const n=window.cashFix87(cur());if(n){save();setTimeout(()=>toast('Сданная в банк выручка больше не считается вторым доходом: исправлено '+n+'. В кассу добавлены расходные ордера.',8000),900)}}}catch(e){console.warn('5187 ci r',e)}return _r.apply(this,arguments)};
+/* удалили выписку: уходит и расходный ордер, который она создала */
+const _bw=window.bankWipe||(typeof bankWipe==='function'?bankWipe:null);if(_bw){const w=function(ip){const r=_bw.apply(this,arguments);if(arguments[2])return r;try{const H=new Set(finOf(ip).mv.map(m=>m.key).filter(Boolean));ip.prn=(ip.prn||[]).filter(q=>!q.bk87||H.has(q.bk87))}catch(e){}return r};window.bankWipe=w;try{bankWipe=w}catch(e){}}
+HELP_ADD['Торговая выручка: касса и расчётный счёт без двойного дохода']='<p>Наличная выручка проходит две операции, а доход один:</p><ol><li><b>Покупатель заплатил в кассу.</b> Доход берётся из отчёта № 35, касса увеличивается.</li><li><b>Деньги сдали в банк.</b> Касса уменьшается, расчётный счёт увеличивается. Это перемещение своих денег, дохода нет.</li></ol><p>В выписке строки «Торговая выручка», «Инкассация», «Сдача выручки» получают вид «Выручка из кассы сдана в банк». При внесении приложение само запишет расходный ордер в кассу. Если такой ордер уже есть (та же сумма, разница до 5 дней), новый не создаётся.</p><p>Отдельная строка «Расчёт с ОТС» или «Эквайринг» это оплаты картой. Они тоже сверяются с отчётом № 35 по дням и второй раз доходом не становятся.</p><p>Порядок загрузки не важен, но нужны оба файла: выписка банка и отчёт № 35. Если выписка загружена, а отчёта нет, доход в книгу не попадёт, приложение об этом предупредит.</p>';
+HELP_ORDER[0][1].push('Торговая выручка: касса и расчётный счёт без двойного дохода');
+})()}catch(e){console.warn('5187c',e)}
+
+/* ===== 5187 (3.1193), часть 4: личные деньги ИП в выписке (личный кредит, проценты по нему, возврат излишне уплаченного) ===== */
+try{(function(){
+const K='pers_ip',PT='Личные средства ИП',U=x=>String(x||'').toUpperCase().replace(/Ё/g,'Е'),E=x=>esc(String(x==null?'':x)),eq=(a,b)=>Math.abs((+a||0)-(+b||0))<0.005;
+BK_KINDS_BASE.push([K,'Личные деньги ИП: не доход и не расход (личный кредит, личные нужды)']);
+const notBiz=o=>/НЕ\s+СВЯЗАН\S*\s+(С|СО)\s+(\S+\s+)?ПРЕДПРИНИМАТ/.test(U(o.pur)),loan=x=>!x.cr&&/ПРОЦЕНТ|КРЕДИТ|ОСНОВН\S*\s+ДОЛГ/.test(U(x.o.pur));
+/* возврат: ищем исходный платёж по номеру и дате поручения */
+function orig(ip,x){if(!x.cr||!/ВОЗВРАТ/.test(U(x.o.pur)))return null;const m=String(x.o.pur).match(/(?:поручени\S*|п\/п)\s*(?:N|№)?\s*(\d+)\s*от\s*(\d{2})[.\/](\d{2})[.\/](\d{4})/i);if(!m)return null;const no=m[1].replace(/^0+/,''),d=m[4]+'-'+m[3]+'-'+m[2],same=q=>String(q||'').replace(/^0+/,'')===no;
+ const r=(BNK.rows||[]).find(z=>!z.cr&&!z.dup&&same(z.o.doc)&&bkDate(z.o.dt)===d&&z.amt>=x.amt-0.005);if(r)return {no,d,row:r};const mv=finOf(ip).mv.find(q=>q.dir==='out'&&q.key&&same(q.doc)&&q.date===d&&+q.sum>=x.amt-0.005);return {no,d,mv}}
+const isPers=(ip,key)=>(ip.settle||[]).some(e=>e.bankKey===key&&e.party===PT);
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(r&&(r.kind===K||(notBiz(o)&&!/^По вашему/.test(r.note||'')))){r.kind=K;r.nc=false;r.ask=false;r.tr=false;r.split=null;r.note=''}}catch(e){}return r};
+const _show=bkShow;bkShow=function(){const ip=cur();try{(BNK.rows||[]).forEach(x=>{if(x._pi&&x.kind==='skip'&&!x.dup){x.kind=K;x.on=true}
+  if(!x.dup&&x.kind!==K&&x.p87===undefined&&x.cr){x.p87=1;const q=orig(ip,x);if(q&&(q.row&&q.row.kind===K||q.mv&&isPers(ip,q.mv.key))){x.kind=K;x.on=true}}
+  if(x.kind===K){if(!x.dup&&isPers(ip,x.key)){x.dup=true;x.dupSt=true}x.on=!x.dup&&(x.on||!x.p88);x.p88=1;x.stp='';x.taxTp='';x.bankTp='';x.acqRow=false;x.isAcq=false;x.ask=false;x.nc=false}})}catch(e){console.warn('5187 pi',e)}
+ const r=_show.apply(this,arguments);try{const root=document.getElementById('modalRoot');(BNK.rows||[]).forEach((x,i)=>{if(x.dup)return;const s=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');if(!s)return;const box=h=>s.insertAdjacentHTML('afterend','<div style="margin-top:6px;padding:8px 10px;border:1px solid #2e7d32;border-radius:10px;background:#f3faf4;font-size:13px;line-height:1.4;color:#333">'+h+'</div>');
+  if(x.kind!==K){if(loan(x)&&/^(exp|exp_other|skip)$/.test(x.kind)&&!x.cr)s.insertAdjacentHTML('afterend','<button type="button" class="sm" data-pi87="'+i+'" style="margin-top:6px">Кредит личный: отметить все платежи по нему</button>');return}
+  const st=root.querySelector('select[data-bkr="'+i+'"][data-bkf="stp"]');if(st)st.style.display='none';const q=orig(ip,x);let h=x.cr?'Деньги вернулись на счёт. Дохода нет, долг банка не появится.':'Деньги ушли со счёта на личные цели. Расхода нет, долг перед банком в учёте не появится.';h+=' Запись попадёт в расчёты, группа «Личные средства ИП», остаток на счёте сойдётся.';
+  if(q){const ok=q.row?q.row.kind===K:q.mv?isPers(ip,q.mv.key)||x.pfix:0;h+='<br>'+(!q.row&&!q.mv?'Исходный платёж № '+E(q.no)+' от '+dmy(q.d)+' в загруженных выписках не найден.':ok?'Исходный платёж № '+E(q.no)+' от '+dmy(q.d)+' тоже личный: возврат его закроет.':'<b>Исходный платёж № '+E(q.no)+' от '+dmy(q.d)+' на '+fmt(q.row?q.row.amt:q.mv.sum)+' стоит не как личный.</b><br><button type="button" class="sm" data-po87="'+i+'" style="margin-top:6px">Отметить и его личным</button>')}
+  box(h)})}catch(e){console.warn('5187 pi show',e)}return r};
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-pi87]'),b=e.target.closest&&e.target.closest('[data-po87]');if((!a&&!b)||!BNK.rows)return;e.preventDefault();e.stopPropagation();const ip=cur();let n=0;
+ if(a){const x=BNK.rows[+a.dataset.pi87],cp=U(x.o.cp);BNK.rows.forEach(z=>{if(z===x||(!z.dup&&U(z.o.cp)===cp&&loan(z)&&/^(exp|exp_other|skip)$/.test(z.kind))){z.kind=K;z.on=true;n++}});BNK.rows.forEach(z=>{if(!z.dup&&z.cr&&z.kind!==K){const q=orig(ip,z);if(q&&q.row&&q.row.kind===K){z.kind=K;z.on=true;n++}}})}
+ else{const x=BNK.rows[+b.dataset.po87],q=orig(ip,x);if(q&&q.row){q.row.kind=K;q.row.on=true}else x.pfix=1;n=2}
+ const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0;bkShow();const w=document.querySelector('#modalRoot .sheet');if(w)w.scrollTop=y;toast('Отмечено личными: '+n,3000)},true);
+const add=(ip,key,cr,sum,d,doc,pur)=>{(ip.settle=ip.settle||[]).push({id:uid(),kind:cr?'recv':'pay',party:PT,sum:r2(sum),date:d,doc:(cr?'Возврат на счёт: ':'Личный платёж: ')+String(pur||'').replace(/^[A-Z]{4} \d+, /,'').slice(0,90)+', '+doc,bankKey:key,pur:String(pur||'').slice(0,1000)});ip.scat=ip.scat||{};ip.scat[dtKey(PT)]='pers';ip.mvIgn=ip.mvIgn||{};ip.mvIgn[key]=1;const m=finOf(ip).mv.find(q=>q.key===key);if(m)m.cat='personal'};
+/* платёж, внесённый раньше как проценты или расход, переносим в личные */
+window.persMove87=function(ip,key){const m=finOf(ip).mv.find(q=>q.key===key);if(!m||isPers(ip,key))return 0;const P=(ip.settle||[]).filter(e=>e.bankKey===key&&e.kind==='pay'),ps=new Set(P.map(e=>e.party));
+ ip.settle=(ip.settle||[]).filter(e=>!P.includes(e)&&!(e.kind==='acc'&&!e.bankKey&&ps.has(e.party)&&eq(e.sum,m.sum)&&String(e.doc||'').includes('п/п '+m.doc+' ')&&/^Начислено:/.test(e.doc||'')));ip.ops=(ip.ops||[]).filter(o=>o.bankKey!==key);add(ip,key,false,m.sum,m.date,'п/п '+(m.doc||'')+' (выписка)',m.text);return 1};
+const _go=bkGo;bkGo=function(){const ip=cur();(BNK.rows||[]).forEach(x=>{if(x.dup)return;if(x.kind===K&&x.on){x._pi=1;if(x.cr&&x.pfix){const q=orig(ip,x);if(q&&q.mv)x._po=q.mv.key}x.kind='skip';x.on=false;x.stp='';x.stpAuto=true;x.taxTp='';x.bankTp='';x.note='Личные деньги ИП'}else if(x._pi&&x.kind!=='skip')x._pi=0});
+ const L=(BNK.rows||[]).filter(x=>x._pi&&!x.dup),r=_go.apply(this,arguments);if(BNK.rows||!L.length)return r;
+ try{S.bankRules=S.bankRules||{};L.forEach(x=>{if(x._po)window.persMove87(ip,x._po);if(!isPers(ip,x.key))add(ip,x.key,x.cr,x.amt,bkDate(x.o.dt),'п/п '+(x.o.doc||'')+' (выписка)',x.o.pur);const p=bkPattern(x.o);if(!x.cr)S.bankRules[p]=K;else if(S.bankRules[p]==='skip')delete S.bankRules[p]});save();render(true)}catch(e){console.warn('5187 pi go',e)}return r};
+HELP_ADD['Личный кредит ИП: платежи, проценты и возврат']='<p>Кредит взят на личные цели, а платежи идут с расчётного счёта. В доходы и расходы ИП такие суммы не входят, но остаток на счёте должен сойтись с банком.</p><p>В выписке выберите вид «Личные деньги ИП: не доход и не расход». Сразу для всех платежей есть кнопка «Кредит личный: отметить все платежи по нему».</p><p>Если банк вернул лишнее, выберите тот же вид. Приложение найдёт исходный платёж по номеру поручения и предложит отметить личным и его. Платёж 50 и возврат 50 закроют друг друга в группе «Личные средства ИП», а в расчётах с банком долга не останется.</p><p>Строки со словами «не связан с предпринимательской деятельностью» приложение отмечает личными само.</p>';
+HELP_ORDER[0][1].push('Личный кредит ИП: платежи, проценты и возврат');
+})()}catch(e){console.warn('5187d',e)}
+
+/* ===== 5187 (3.1193), часть 5: оплата покупателя через кредит банка и собственный кредит ИП ===== */
+try{(function(){
+const U=x=>String(x||'').toUpperCase().replace(/Ё/g,'Е'),E=x=>esc(String(x==null?'':x)),isBank=s=>/БАНК/.test(U(s));
+const bankOf=(o,ops)=>{let b=null;for(const v of [o.acc].concat(o.ibs||[])){const s=String(v||'').replace(/[\s="]/g,'').toUpperCase();if(/^BY\d{2}[A-Z]{4}/.test(s)){try{b=bankByIban(s)}catch(e){}if(b)break}}const n=b&&(b.bank||b.name||b)||'';if(typeof n!=='string'||!n)return '';let k='';try{k=U(bnShort(n)).replace(/[^А-ЯA-Z0-9]/g,'')}catch(e){}if(!k)return n;
+ const C={};ops.forEach(q=>{const c=String(q.cp||'').trim();if(c&&U(c).replace(/[^А-ЯA-Z0-9]/g,'').includes(k))C[c]=(C[c]||0)+1});const t=Object.entries(C).sort((x,y)=>y[1]-x[1])[0];return t?t[0]:n};
+/* «за Воронину Юлию Юрьевну», «от Иванова Петра Ивановича»: фамилия, имя, отчество в именительном падеже */
+const EX={'игоря':'игорь','павла':'павел','петра':'петр','льва':'лев','любови':'любовь','илью':'илья','ильи':'илья','никиту':'никита','никиты':'никита'};
+window.fioNom87=(a,b,c)=>{let f=a.toLowerCase(),n=b.toLowerCase(),o=c.toLowerCase();if(/(вн|ичн|иничн)[уые]$/.test(o)){o=o.slice(0,-1)+'а';f=f.replace(/(ск|цк)(ую|ой)$/,'$1ая').replace(/(ов|ев|ёв|ин|ын)(у|ой)$/,'$1а').replace(/ую$/,'ая');n=EX[n]||n.replace(/и[юи]$/,'ия').replace(/ь[юи]$/,'ья').replace(/[уые]$/,'а').replace(/([гкх])и$/,'$1а').replace(/[ю]$/,'я')}
+ else if(/ича$/.test(o)||/ичу$/.test(o)){o=o.slice(0,-1);f=f.replace(/(ск|цк)(ого|ому)$/,'$1ий').replace(/(ов|ев|ёв|ин|ын)[ау]$/,'$1').replace(/([бвгджзйклмнпрстфхцчш])[ау]$/,'$1');n=EX[n]||n.replace(/([ае])[яю]$/,'$1й').replace(/и[яю]$/,'ий').replace(/[ау]$/,'')}
+ const T=x=>x.replace(/(^|-)([а-яё])/g,(m,p,q)=>p+q.toUpperCase());return [T(f),T(n),T(o)].join(' ')};
+const fioFor=(ip,t)=>{const re=/(?:^|[^А-Яа-яЁё])(?:за|от|плательщик\S*|покупател\S*|клиент\S*|слушател\S*|заказчик\S*|фио)[\s:\-]+([А-Яа-яЁё\-]{2,})\s+([А-Яа-яЁё\-]{3,})\s+([А-Яа-яЁё]*(?:овн|евн|ичн|иничн)[аыуе]|[А-Яа-яЁё]*(?:ович|евич|ьич)[ау]?)(?![А-Яа-яЁё])/gi;const me=U(ip.name).replace(/^\s*(ИП|ИНДИВИДУАЛЬНЫЙ ПРЕДПРИНИМАТЕЛЬ)\s+/,'').trim().slice(0,5);let m;while((m=re.exec(String(t||'')))){const n=window.fioNom87(m[1],m[2],m[3]);if(me.length>=4&&U(n).slice(0,5)===me)continue;return n}return ''};
+const ORG=/(^|[^А-ЯЁ])(ООО|ОДО|ОАО|ЗАО|ЧУП|ЧТУП|ЧПУП|УП|КУП|РУП|НКО|НКФО|ОБЩЕСТВО|ПРЕДПРИЯТИЕ|УЧРЕЖДЕНИЕ|ОРГАНИЗАЦИЯ)(?![А-ЯЁ])/;
+/* все «Фамилия Имя Отчество» из назначения, кроме самого ИП; последняя обычно и есть покупатель */
+const fioIn=(ip,t)=>{const L=[],me=U(ip.name).replace(/^\s*(ИП|ИНДИВИДУАЛЬНЫЙ ПРЕДПРИНИМАТЕЛЬ)\s+/,'').trim().split(/\s+/),W=String(t||'').split(/[^А-Яа-яЁё\-]+/).filter(Boolean);for(let i=2;i<W.length;i++)if(/(ович|евич|ьич|овна|евна|ична|инична|оглы|кызы)$/i.test(W[i])&&W[i-1].length>2&&W[i-2].length>1){const f=[W[i-2],W[i-1],W[i]];if(U(f[0]).slice(0,5)===String(me[0]||'~~~~~').slice(0,5)&&U(f[1]).slice(0,3)===String(me[1]||'').slice(0,3))continue;if(/^(ДОГОВОР\S*|ОПЛАТ\S*|СРЕДСТВ|ИП|КРЕДИТ\S*)$/.test(U(f[0])))continue;L.push(f.map(x=>x.toLowerCase().replace(/(^|-)([а-яё])/g,(m,a,b)=>a+b.toUpperCase())).join(' '))}return L.pop()||''};
+const _pa=bkParseAll;bkParseAll=function(){const r=_pa.apply(this,arguments);try{const ip=cur();if(!r||!r.ops||!ip)return r;const src=r.ops.map(o=>({cp:o.cp}));r.ops.forEach(o=>{if(/комисси/i.test(o.pur||''))o.pur=String(o.pur).replace(/(составил[аои]?|комисси[яиюей]+|сумм[аеуы]|банка|размере)(\d+[.,]\d{2})(?!\d)/gi,'$1 $2');if(!(o.k>0)||o.buy87||o.loan87)return;const P=U(o.pur);
+  /* посредник (сервис рассрочки, платёжная компания) перечислил деньги за покупателя */
+  if(!isBank(o.cp)&&ORG.test(U(o.cp))&&!ownParty(ip,o.cp)&&!/ВОЗВРАТ/.test(P)){const f=fioFor(ip,o.pur);if(f){o.bank87=o.cp;o.buy87=1;o.mid87=1;o.cp=f;o.fio87=f;o.unp='';o.acc='';o.ibs=[];return}}
+  if(!/КРЕДИТ|РАССРОЧ|СОТРУДНИЧЕСТВ/.test(P)||/ПРОЦЕНТ|ПОГАШЕН|ВОЗВРАТ|НЕ\s+СВЯЗАН/.test(P))return;
+  /* банк перечислил деньги за покупателя: платит человек, а не банк */
+  if(isBank(o.cp)&&!ownParty(ip,o.cp)){const f=fioFor(ip,o.pur)||fioIn(ip,o.pur),co=/СОТРУДНИЧЕСТВ|РАССРОЧ|ОПЛАТ\S*\s+(ТОВАР|УСЛУГ|ОБУЧЕН)|ЗА\s+(ТОВАР|УСЛУГ|ОБУЧЕН)/.test(P);if(f||co){o.bank87=o.cp;o.buy87=1;o.cp=f||'';o.fio87=f;o.unp='';o.acc='';o.ibs=[]}return}
+  /* собственный кредит: в выписке плательщиком стоит сам ИП, кредитор это банк счёта, с которого пришли деньги */
+  if(ownParty(ip,o.cp)&&/КРЕДИТН\S*\s+(ДОГОВОР|ЛИНИ)|ПО КРЕДИТ|ВЫДАЧ\S*\s+КРЕДИТ|ТРАНШ/.test(P)){const b=bankOf(o,src);o.loan87=1;o.own87=o.cp;o.unp='';o.cp=b||''}})}catch(e){console.warn('5187 credit',e)}return r};
+const _bt=bkBankTp;bkBankTp=function(o){if(o&&o.buy87)return '';if(o&&o.loan87)return 'cr';return _bt.apply(this,arguments)};
+const _bc=bkClass;bkClass=function(o,ip){const r=_bc.apply(this,arguments);try{if(!r||!o)return r;if(o.buy87&&!/^По вашему/.test(r.note||'')){r.kind='inc';r.nc=true;r.ask=false;r.int=false;r.tr=false;r.split=null;r.note=(o.mid87?'Доход: посредник перечислил вам оплату покупателя. До акта':'Доход: покупатель взял кредит в банке, а банк перечислил деньги вам. До акта')+' или накладной сумма стоит в графе 7 как предоплата.'}
+ else if(o.loan87){r.kind='skip';r.nc=false;r.ask=false;r.tr=false;r.split=null;r.note='Кредит получен: не доход. Сумма записывается в расчёты с банком как ваш долг.'}}catch(e){}return r};
+/* без фамилии и банка расчёты не пишем на случайное имя */
+const _ba=bkCpAuto;bkCpAuto=function(ip,o){if(o&&o.buy87)return o.cp?(bkCpExisting(ip,o)||'__cp'):FL_PARTY;return _ba.apply(this,arguments)};
+const _show=bkShow;bkShow=function(){try{(BNK.rows||[]).forEach(x=>{if(x.dup)return;if(x.o.loan87&&!x.i87){x.i87=1;x.bankTp='cr';if(x.o.cp)x.stp=bkCpExisting(cur(),x.o)||'__cp';else x.stp=''}if(x.o.loan87&&x.kind==='skip'&&!x.stp&&x.o.cp)x.stp='__cp'})}catch(e){}
+ const r=_show.apply(this,arguments);try{const root=document.getElementById('modalRoot');(BNK.rows||[]).forEach((x,i)=>{if(x.dup)return;const s=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');if(!s)return;
+  if(x.kind==='skip'&&x.stp&&!x.dupSt&&(x.bankTp||x.taxTp)){const o=s.querySelector('option[value="skip"]');if(o)o.textContent='В книгу не вносить, записать только в расчёты';const c=s.closest('.card');if(c)c.style.opacity='1'}
+  const b=x.o.buy87&&x.kind==='inc',l=x.o.loan87&&x.kind==='skip';if(!b&&!l)return;
+  s.insertAdjacentHTML('afterend','<div style="margin-top:6px;padding:8px 10px;border:1px solid '+(x.o.cp?'#2e7d32':'#D4AF37')+';border-radius:10px;background:'+(x.o.cp?'#f3faf4':'#fffaf0')+'"><label style="margin:0 0 4px">'+(b?'Кто покупатель (фамилия, имя, отчество)':'Какой банк выдал кредит')+'</label><input data-cp87="'+i+'" value="'+E(x.o.cp||'')+'" placeholder="'+(b?'Например: Иванова Анна Петровна':'Например: ОАО «Паритетбанк»')+'"><div style="font-size:12.5px;color:#555;margin:4px 0 0">'+(b?'Деньги перечислил посредник: '+E(x.o.bank87)+'. Расчёты, договор и акт оформляются с покупателем.'+(x.o.mid87?' Если покупатель сама организация, впишите её название.':' Кредит возвращает банку он, а не вы.')+'<label style="margin:8px 0 4px">Сколько заплатил покупатель, если посредник удержал вознаграждение</label><input data-gr87="'+i+'" inputmode="decimal" value="'+E(x.gr87?String(x.gr87).replace('.',','):'')+'" placeholder="Пусто: удержаний не было">'+(x.gr87>x.amt?'Доход '+fmt(x.gr87)+', вознаграждение посредника '+fmt(r2(x.gr87-x.amt))+' станет расходом после его акта или отчёта.':''):'Не доход. В расчётах появится долг перед банком '+fmt(x.amt)+' руб., платежи по кредиту будут его уменьшать.'+(x.o.cp?' Банк определён по счёту отправителя, сверьте с кредитным договором.':''))+'</div></div>')})}catch(e){console.warn('5187 credit show',e)}return r};
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.cp87===undefined||!BNK.rows)return;e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.cp87];if(!x)return;x.o.cp=t.value.replace(/\s+/g,' ').trim();x.stp=x.o.cp?(bkCpExisting(cur(),x.o)||'__cp'):(x.o.buy87?FL_PARTY:'');x.stpAuto=true;const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0;setTimeout(()=>{if(!BNK.rows)return;bkShow();const w=document.querySelector('#modalRoot .sheet');if(w)w.scrollTop=y},200)},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||t.dataset.gr87===undefined||!BNK.rows)return;e.stopImmediatePropagation();const x=BNK.rows[+t.dataset.gr87];if(!x)return;const v=num(t.value)||0;if(t.value.trim()&&!(v>x.amt)){toast('Полная сумма должна быть больше зачисленной '+fmt(x.amt),4000);x.gr87=0}else x.gr87=v?r2(v):0;const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0;setTimeout(()=>{if(!BNK.rows)return;bkShow();const w=document.querySelector('#modalRoot .sheet');if(w)w.scrollTop=y},200)},true);
+const _go=bkGo;bkGo=function(){const ip=cur(),L=(BNK.rows||[]).filter(x=>x.o.buy87&&x.on&&!x.dup&&x.kind==='inc'),r=_go.apply(this,arguments);if(BNK.rows||!L.length)return r;try{let n=0;L.forEach(x=>{const o=(ip.ops||[]).find(q=>q.bankKey===x.key);if(o){o.via87=x.o.bank87;n++}
+  if(!(x.gr87>x.amt))return;const fee=r2(x.gr87-x.amt),d=bkDate(x.o.dt);if(o){o.sum=x.gr87;o.sumCur=x.gr87}(ip.settle||[]).filter(q=>q.bankKey===x.key&&q.kind==='recv').forEach(q=>{q.sum=x.gr87;q.doc=String(q.doc||'')+', зачислено '+fmt(x.amt)+', удержано посредником '+fmt(fee)});
+  if(!expOff(ip))ip.ops.push({id:uid(),kind:'exp',date:d,cur:'BYN',rate:1,scale:1,sumCur:fee,sum:fee,party:x.o.bank87,docType:'Банковская выписка',docNo:x.o.doc,docDate:d,text:'Вознаграждение посредника, удержано из оплаты: '+(x.o.cp||'покупатель'),nc:true,ec:'svc',fee87:x.key})});if(n){save();render(true)}}catch(e){console.warn('5187 mid',e)}return r};
+{const _bw=window.bankWipe;if(_bw){const w=function(ip){const r=_bw.apply(this,arguments);if(arguments[2])return r;try{const H=new Set(finOf(ip).mv.map(m=>m.key).filter(Boolean));ip.ops=(ip.ops||[]).filter(q=>!q.fee87||H.has(q.fee87))}catch(e){}return r};window.bankWipe=w;try{bankWipe=w}catch(e){}}}
+HELP_ADD['Кредиты в выписке: покупатель платит через банк и кредит самого ИП']='<p><b>Покупатель взял кредит на обучение, товар или услугу.</b> Банк перечисляет вам деньги, а в назначении указан человек. Это ваш доход. Приложение берёт фамилию из назначения и ведёт расчёты с человеком, а не с банком. До акта или накладной сумма стоит в графе 7. Фамилию можно исправить прямо в строке.</p><p><b>Деньги перечислил посредник</b> (сервис рассрочки, платёжная компания): «перевод за Воронину Юлию Юрьевну». Правило то же: доход и расчёты с покупателем. Если посредник удержал вознаграждение, впишите полную сумму, которую заплатил покупатель. Доходом станет полная сумма, а вознаграждение пойдёт в расходы, когда посредник пришлёт акт или отчёт.</p><p><b>Кредит взял сам ИП.</b> В выписке плательщиком часто стоит сам ИП, потому что деньги идут с кредитного счёта. Это не доход. Приложение определяет банк по счёту отправителя и записывает долг перед ним в расчёты. Банк можно исправить в строке.</p><p>Вид «В книгу не вносить, записать только в расчёты» означает, что в доходы и расходы сумма не попадёт, а в расчёты запишется.</p>';
+HELP_ORDER[0][1].push('Кредиты в выписке: покупатель платит через банк и кредит самого ИП');
+})()}catch(e){console.warn('5187e',e)}
+
+/* ===== 5188 (3.1194): удержание посредника: запомнить долю и посчитать остальные платежи, исправить уже внесённые ===== */
+try{(function(){
+const E=x=>esc(String(x==null?'':x)),key=s=>String(s||'').toUpperCase().replace(/[^А-ЯЁA-Z0-9]/g,'');
+const opK=(ip,k)=>(ip.ops||[]).find(o=>o.bankKey===k&&/^inc/.test(o.kind)),feeK=(ip,k)=>(ip.ops||[]).find(o=>o.fee87===k);
+const grossBy=(amt,k)=>{const g=amt*k,w=Math.round(g);return Math.abs(g-w)<0.03?w:r2(g)};
+const pct=k=>String(r2((1-1/k)*100)).replace('.',',');
+const open88=x=>!x.dup&&x.o.buy87&&x.kind==='inc';
+const late=(ip,x)=>{if(!x.dup||!x.o.buy87||!x.cr)return null;const o=opK(ip,x.key);return o&&!feeK(ip,x.key)&&!o.cd&&!o.prnId&&!o.docId&&!o.cdRef&&Math.abs((+o.sum||0)-x.amt)<0.005?o:null};
+/* платёж уже в журнале: поднимаем доход до полной суммы и добавляем вознаграждение посредника */
+const fix=(ip,x,g)=>{const o=late(ip,x);if(!o||!(g>x.amt))return 0;const fee=r2(g-x.amt),via=x.o.bank87;o.sum=g;o.sumCur=g;o.via87=via;(ip.settle||[]).filter(q=>q.bankKey===x.key&&q.kind==='recv').forEach(q=>{q.sum=g;q.doc=String(q.doc||'')+', зачислено '+fmt(x.amt)+', удержано посредником '+fmt(fee)});
+ if(!expOff(ip))ip.ops.push({id:uid(),kind:'exp',date:o.date,cur:'BYN',rate:1,scale:1,sumCur:fee,sum:fee,party:via,docType:'Банковская выписка',docNo:x.o.doc,docDate:o.date,text:'Вознаграждение посредника, удержано из оплаты: '+(o.party||'покупатель'),nc:true,ec:'svc',fee87:x.key});note(ip,x.key,x.amt);return 1};
+/* в книге видно обе суммы: сколько заплатил покупатель и сколько пришло на счёт */
+function note(ip,k,amt){return note_(ip,k,amt)}
+const note_=(ip,k,amt)=>{const o=opK(ip,k),f=feeK(ip,k);if(!o||!(+o.sum>amt+0.004)||/на счёт пришло/.test(o.text||''))return;o.net88=amt;o.text=String(o.text||'')+' (заплачено '+fmt(o.sum)+', на счёт пришло '+fmt(amt)+', удержано посредником '+fmt(r2(o.sum-amt))+')';if(f)f.text=String(f.text||'')+' (деньги со счёта не уходили)'};
+const row3=(g,a)=>'<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #d9d9d9;font-size:13px;line-height:1.6;color:#222">'+[['Заплатил покупатель (доход)',g],['Удержал посредник (расход после его акта)',r2(g-a)],['Пришло на счёт в банке',a]].map((q,i)=>'<div style="display:flex;justify-content:space-between;gap:10px'+(i===2?';border-top:1px solid #d9d9d9;margin-top:4px;padding-top:4px;font-weight:700':'')+'"><span>'+q[0]+'</span><span style="white-space:nowrap">'+(i===1?'− ':'')+fmt(q[1])+'</span></div>').join('')+'</div>';
+const keep=(fn)=>{const s=document.querySelector('#modalRoot .sheet'),y=s?s.scrollTop:0;fn();const w=document.querySelector('#modalRoot .sheet');if(w)w.scrollTop=y};
+const _show=bkShow;bkShow=function(){const ip=cur(),M=ip&&ip.midFee88||{};try{(BNK.rows||[]).forEach(x=>{if(open88(x)&&x.gr87===undefined){const k=M[key(x.o.bank87)];x.gr87=k>1?grossBy(x.amt,k):0;if(k>1)x.auto88=1}})}catch(e){}
+ const r=_show.apply(this,arguments);try{const root=document.getElementById('modalRoot'),R=BNK.rows||[];R.forEach((x,i)=>{
+  if(open88(x)){const t=root.querySelector('[data-gr87="'+i+'"]');if(!t)return;if(x.gr87>x.amt){const k=x.gr87/x.amt,n=R.filter(z=>z!==x&&open88(z)&&key(z.o.bank87)===key(x.o.bank87)&&Math.abs((z.gr87||0)-grossBy(z.amt,k))>0.005).length;
+    {let q=t.nextSibling;while(q&&q.nodeType===3){const z=q.nextSibling;q.remove();q=z}}t.insertAdjacentHTML('afterend',row3(x.gr87,x.amt)+'<div style="font-size:12.5px;color:#333;margin:4px 0">'+(x.auto88?'Посчитано по прошлому удержанию этого посредника: '+pct(k)+' %. Сверьте с его отчётом.':'Удержано '+pct(k)+' %.')+'</div>'+(n?'<button type="button" class="sm" data-gall88="'+i+'" style="margin:4px 0 6px">Посчитать так же остальные платежи этого посредника: '+n+'</button>':''))}return}
+  const o=late(ip,x);if(!o)return;const s=root.querySelector('select[data-bkr="'+i+'"][data-bkf="kind"]');if(!s)return;const k=M[key(x.o.bank87)];
+  s.insertAdjacentHTML('afterend','<div style="margin-top:6px;padding:8px 10px;border:1px solid #D4AF37;border-radius:10px;background:#fffaf0;opacity:1"><label style="margin:0 0 4px">Платёж уже внесён на '+fmt(x.amt)+'. Сколько заплатил покупатель до удержания</label><input data-late88="'+i+'" inputmode="decimal" value="'+(k>1?String(grossBy(x.amt,k)).replace('.',','):'')+'" placeholder="Пусто: удержаний не было"><button type="button" class="sm" data-lfix88="'+i+'" style="margin-top:6px">Исправить внесённый платёж</button></div>')
+ })}catch(e){console.warn('5188 show',e)}return r};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.gr87!==undefined&&BNK.rows){const x=BNK.rows[+t.dataset.gr87];if(x)x.auto88=0}},true);
+document.addEventListener('click',e=>{const q=e.target.closest&&e.target.closest('[data-gall88],[data-lfix88]');if(!q||!BNK.rows)return;e.preventDefault();e.stopPropagation();const ip=cur();
+ if(q.dataset.gall88!==undefined){const x=BNK.rows[+q.dataset.gall88],k=x.gr87/x.amt;let n=0;BNK.rows.forEach(z=>{if(z!==x&&open88(z)&&key(z.o.bank87)===key(x.o.bank87)){z.gr87=grossBy(z.amt,k);z.auto88=0;n++}});keep(bkShow);toast('Посчитано платежей: '+n,3000);return}
+ const i=+q.dataset.lfix88,x=BNK.rows[i],v=num((document.querySelector('[data-late88="'+i+'"]')||{}).value)||0;if(!(v>x.amt)){toast('Впишите полную сумму, она больше зачисленной '+fmt(x.amt),4000);return}
+ const g=r2(v),k=g/x.amt;if(!fix(ip,x,g))return;(ip.midFee88=ip.midFee88||{})[key(x.o.bank87)]=k;save();keep(bkShow);toast('Исправлено: доход '+fmt(g)+', вознаграждение посредника '+fmt(r2(g-x.amt)),5000)},true);
+const _go=bkGo;bkGo=function(){const ip=cur(),L=(BNK.rows||[]).filter(x=>open88(x)&&x.on&&x.gr87>x.amt).map(x=>[key(x.o.bank87),x.gr87/x.amt,x.key,x.amt]),r=_go.apply(this,arguments);if(!BNK.rows&&L.length){ip.midFee88=ip.midFee88||{};L.forEach(([a,k,kk,am])=>{ip.midFee88[a]=k;note(ip,kk,am)});save()}return r};
+/* реестр поступлений: полная выручка и то, что реально пришло в банк */
+window.regBank88=function(ip,R){const M=new Map(finOf(ip).mv.filter(m=>m.key&&m.dir==='in').map(m=>[m.key,+m.sum||0])),by=new Map();R.forEach(r=>{const k=r.op&&r.op.bankKey;if(k&&M.has(k))by.set(k,r2((by.get(k)||0)+r.sum))});let g=0,n=0,q=0;by.forEach((v,k)=>{if(v>M.get(k)+0.004){g=r2(g+v);n=r2(n+M.get(k));q++}});if(!q)return '';
+ return '<div class="card" style="padding:10px 12px;margin:6px 0;border-left:4px solid #1565c0;font-size:13.5px;line-height:1.5"><b>Сверка с банком</b><br>Платежей, из которых банк или посредник удержал своё: '+q+'. Покупатели заплатили '+fmt(g)+', удержано '+fmt(r2(g-n))+', на счёт пришло <b>'+fmt(n)+'</b>. В реестре ниже стоят полные суммы, остаток счёта считается по пришедшим.</div>'};
+HELP_ADD['Посредник удержал комиссию из оплаты покупателя']='<p>Слушатель заплатил полную цену, а посредник перечислил вам меньше: удержал своё вознаграждение. Доход это полная сумма, вознаграждение это отдельный расход.</p><ol><li>В строке выписки впишите, сколько заплатил покупатель.</li><li>Нажмите «Посчитать так же остальные платежи этого посредника». Доля удержания запомнится и для следующих выписок.</li><li>Возьмите у посредника акт или отчёт и внесите его к строке «Вознаграждение посредника»: до этого сумма ждёт документа и в расход не входит.</li></ol><p><b>Банк сойдётся.</b> Остаток на счёте считается по выписке: пришло 1 475,54, на счёте 1 475,54. Удержанная сумма через счёт не проходила, поэтому в «Деньгах» её нет. Полная сумма и вознаграждение видны только в книге и в расчётах.</p><p>Если платёж уже внесён на зачисленную сумму, загрузите ту же выписку ещё раз. Дублей не будет, а в строке появится кнопка «Исправить внесённый платёж».</p>';
+HELP_ORDER[0][1].push('Посредник удержал комиссию из оплаты покупателя');
+})()}catch(e){console.warn('5188',e)}
 
 </script>
 <style id="club4Css">
