@@ -7647,7 +7647,7 @@ function g11OffDlg(C,c,m,mode){
 /* адрес входа в личный кабинет на сайте (кнопка на главной); пустая строка скрывает кнопку */
 const CABINET_URL='https://online-kurs.by/members/login';
 (function(){const a=document.getElementById('hbCab');if(a&&CABINET_URL){a.href=CABINET_URL;a.style.display=''}})();
-const APP_BUILD='20261225-5180';
+const APP_BUILD='20261225-5182';
 try{const _b=APP_BUILD;document.getElementById('ftVer').textContent='от '+_b.slice(6,8)+'.'+_b.slice(4,6)+'.'+_b.slice(0,4)+', сборка '+_b.slice(9,11)+':'+_b.slice(11)}catch(e){}
 (function(){
   if(location.protocol==='file:')return;
@@ -18839,10 +18839,10 @@ function dhItems(ip){
     (ip.fxItems||[]).forEach(f=>{L.push({k:'x',bk:'fx',kind:'Валютные расчёты',id:f.id,g:'bank',date:f.date||'',title:'Валютный расчёт: '+fmt(f.amt0||f.amt)+' '+(f.cur||''),party:f.party||'',sum:null,info:(f.doc||''),links:[]})})}catch(e){}
   (ip.ord||[]).forEach(r=>{const sp=ORD[r.type]||{};L.push({k:'o',kind:(typeof ORDG!=='undefined'&&ORDG[sp.g])||'Приказы и договоры',id:r.id,g:'hr',date:r.date||'',title:ordNameOf(ip,r)+(r.no?' № '+r.no:''),party:(r.v&&(r.v.fio||(r.v.rows&&r.v.rows.length?'работников: '+r.v.rows.length:'')))||'',sum:null,info:'',where:'',links:[]})});
   (ip.prn||[]).forEach(r=>{
-    const sp=PRN[r.type];if(!sp)return;const sale=isSale(r);let sum=null;
-    try{if(r.type==='adv'||r.type==='adv_trip')sum=advCalc(r).spent;else if(sp.cols&&sp.tot)sum=sale?saleTotal(r):prnTotal(sp,r.rows,sp.tot[0])}catch(e){}
+    const sp=PRN[r.type];if(!sp)return;const sale=isSale(r);let sum=null,fxI='';
+    try{if(r.type==='adv'||r.type==='adv_trip')sum=advCalc(r).spent;else if((r.type==='pko'||r.type==='rko')&&r.v){const ca=((ip.fin&&ip.fin.acc)||[]).find(x=>x.id===r.cashId);if(!ca||!ca.cur||ca.cur==='BYN')sum=num(r.v.sum)||0;else fxI=fmt(num(r.v.sum)||0)+' '+ca.cur}else if(sp.cols&&sp.tot)sum=sale?saleTotal(r):prnTotal(sp,r.rows,sp.tot[0])}catch(e){}
     const lk=linkedOps(ip,r.id);
-    L.push({k:'p',kind:sp.ttl?sp.ttl(r):sp.t,type:r.type,id:r.id,g:dhGrpOf(r,sp,sale),date:r.date,title:(sp.ttl?sp.ttl(r):sp.t)+' № '+(r.no||'б/н'),party:r.v&&saleParty(r)||(r.v&&(r.v.name||r.v.sup||r.v.from||r.v.emp))||'',sum,info:'',
+    L.push({k:'p',kind:sp.ttl?sp.ttl(r):sp.t,type:r.type,id:r.id,g:dhGrpOf(r,sp,sale),date:r.date,title:(sp.ttl?sp.ttl(r):sp.t)+' № '+(r.no||'б/н'),party:r.v&&saleParty(r)||(r.v&&(r.v.name||r.v.sup||r.v.from||r.v.emp))||'',sum,info:fxI,
       where:sale&&r.type!=='pay_inv'?(lk.length?'':'не внесён в книгу доходов'):'',links:lk,sale:sale&&r.type!=='pay_inv',adv:r.type==='adv'||r.type==='adv_trip'});
   });
   try{(ip.trips||[]).forEach(t=>{const car=(ip.cars||[]).find(c=>c.id===t.carId);L.push({k:'x',bk:'cars',car:t.carId,kind:'Путевые листы',id:t.id,g:'auto',date:t.date||'',title:'Путевой лист № '+(t.no||'б/н'),party:(car?car.name+(car.plate?' '+car.plate:''):'')+(t.drv?', '+t.drv:''),sum:null,info:(t.route?t.route+'. ':'')+(t.kmTotal?'Пробег '+t.kmTotal+' км':''),links:[]})});
@@ -18882,8 +18882,19 @@ ui.dhf=ui.dhf||{};
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.dhk!=null)ui.dhf[d.dataset.dhk]=d.open?1:0},true);
 function dhFold(key,title,cnt,body,def,lvl){const v=ui.dhf[key],op=v!=null?!!v:!!def;
   return `<details class="card" data-dhk="${esc(key)}" style="padding:8px 10px;margin-bottom:8px;${lvl?'border-left:4px solid #D4AF37':''}" ${op?'open':''}><summary style="cursor:pointer;font-weight:700;font-size:${lvl?15:14}px">${esc(title)}: ${cnt} шт.</summary>${body}</details>`}
+/* 5181: документы внутри раздела сворачиваются по месяцам. Содержимое месяца строится при раскрытии, поэтому список не ограничен */
+const DHLZ={n:0,m:{}};
+function dhLz(B,fn){const id=++DHLZ.n;DHLZ.m[id]=[B,fn];if(id%1000===0)Object.keys(DHLZ.m).forEach(k=>{if(+k<id-1000)delete DHLZ.m[k]});return id}
+function dhMonBody(B,fn){const by={};B.forEach(x=>{(by[x.kind]=by[x.kind]||[]).push(x)});const E=Object.entries(by);
+  return E.map(([k,A])=>{const S=A.filter(x=>x.sum!=null);return (E.length>1?`<div class="hint" style="margin:8px 0 4px;font-weight:700">${esc(k)}: ${A.length} шт.${S.length===A.length?' на '+fmt(r2(S.reduce((a,x)=>a+(+x.sum||0),0)))+' руб.':''}</div>`:'')+A.map(fn).join('')}).join('')}
+function dhMonths(A,pre,H,fn){const by={};A.forEach(x=>{const k=/^\d{4}-\d{2}/.test(String(x.date))?String(x.date).slice(0,7):'';(by[k]=by[k]||[]).push(x)});
+  return Object.keys(by).sort().reverse().map(k=>{const B=by[k],key=pre+'|m|'+k,v=ui.dhf[key],op=(H.q||H.m)?v!==0:!!v;
+    const nm=k?MN[+k.slice(5)-1]:'',t=k?nm[0].toUpperCase()+nm.slice(1)+' '+k.slice(0,4):'Без даты';
+    const one=B.every(x=>x.sum!=null)&&(pre==='in'||new Set(B.map(x=>x.kind)).size===1);
+    return `<details class="card" data-dhk="${esc(key)}" ${op?'':`data-dhlz="${dhLz(B,fn)}"`} style="padding:8px 10px;margin-bottom:8px" ${op?'open':''}><summary style="cursor:pointer;font-weight:700;font-size:14px">${esc(t)}: ${B.length} шт.${one?' на '+fmt(r2(B.reduce((a,x)=>a+(+x.sum||0),0)))+' руб.':''}</summary>${op?dhMonBody(B,fn):''}</details>`}).join('')}
+document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.open||!d.dataset||!d.dataset.dhlz)return;const L=DHLZ.m[d.dataset.dhlz];delete d.dataset.dhlz;if(L)d.insertAdjacentHTML('beforeend',dhMonBody(L[0],L[1]))},true);
 function dhGroup(items,H,fn){
-  const kinds=(A,pre)=>{const by={};A.forEach(x=>{(by[x.kind]=by[x.kind]||[]).push(x)});const E=Object.entries(by);
+  const kinds=(A,pre)=>{if(A.length>5)return dhMonths(A,pre,H,fn);const by={};A.forEach(x=>{(by[x.kind]=by[x.kind]||[]).push(x)});const E=Object.entries(by);
     return E.map(([k,B])=>dhFold(pre+'|'+k,k,B.length,B.map(fn).join(''),E.length===1||H.k||H.q)).join('')};
   const tools=`<div class="row noprint" style="margin-bottom:6px"><button class="link" data-act="dh-fold" data-v="1">Развернуть все</button><button class="link" data-act="dh-fold" data-v="0">Свернуть все</button></div>`;
   if(H.g==='all'){
@@ -18906,7 +18917,7 @@ function docHub(ip){
   if(H.k&&kinds.includes(H.k))L=L.filter(x=>x.kind===H.k);else H.k='';
   if(H.m)L=L.filter(x=>+String(x.date).slice(5,7)===+H.m);
   if(H.q){const q=H.q.toLowerCase();L=L.filter(x=>(x.title+' '+x.party).toLowerCase().includes(q))}
-  const shown=L.slice(0,H.n||40);
+  const shown=H.q?L.slice(0,Math.max(H.n||0,100)):L;
   const gN=Object.keys(DH_G).filter(k=>k!=='all'&&k!=='rep'&&cnt[k]>0).length;
   let h=`<div class="pgb d dhhero noprint"><div class="ph"><span class="pi"><svg viewBox="0 0 24 24">${IC.docs}</svg></span><div><b>Документы</b><small>Загруженные, введённые и составленные в приложении</small></div></div><div class="ps"><div><small>За ${y==='all'?'все годы':y+' год'}</small><b>${cnt.all}</b></div><div><small>По условиям</small><b>${L.length}</b></div><div><small>Разделов</small><b>${gN}</b></div></div></div>
   ${impNote('docs')}<div class="dhact noprint"><button class="pr" data-act="doc-file" title="Любой файл Excel"><svg viewBox="0 0 24 24">${IC.docs}</svg><b>Загрузить документ</b><small>Excel с накладными и актами</small></button><button data-act="doc-new-open"><svg viewBox="0 0 24 24">${IC.print}</svg><b>Составить документ</b><small>Приказ, договор, акт</small></button><button data-act="doc-add"><svg viewBox="0 0 24 24">${IC.plus}</svg><b>Поступление вручную</b><small>Накладная без файла</small></button><button data-act="imp-help" data-k="docs"><svg viewBox="0 0 24 24">${IC.book}</svg><b>Образец таблицы</b><small>Для нейросети и Excel</small></button></div>
@@ -19352,8 +19363,8 @@ function docImportPreview(docs){
   if(Q){const d0=docs[0],ipx=cur();if(d0._orig&&(ipx.docs||[]).some(x=>x.esch===d0._orig||(x.date===d0.date&&String(x.no)===String(d0.no)&&(x.supplier||'')===(d0.supplier||'')))){Q.skipped++;Q.dup++;return docQNext()}}
   dfCssEnsure();  const ip=cur(),nom=ip.nom=ip.nom||{},root=$('#modalRoot');
   const names=[...new Set(docs.flatMap(d=>d.lines.map(l=>l.name)))];
-  const CTX={goods:'goods',sum:'goods',raw:'raw',mbp:'mbp',os:'os'},CTXN={goods:'Товары',sum:'Суммовой учёт',raw:'Сырьё',mbp:'Малоценные',os:'Основные средства'},ctx=CTX[ui.bk]||'';
-  const defT=ctx||(ip.settings.actTrade&&!ip.settings.hasRaw?'goods':'raw');
+  const CTX={goods:'goods',sum:'goods',raw:'raw',mbp:'mbp',os:'os'},CTXN={goods:'Товары',sum:'Суммовой учёт',raw:'Сырьё',mbp:'Малоценные',os:'Основные средства'},ctx0=CTX[ui.bk]||'',ctx=docs[0]&&docs[0]._orig?'':ctx0;
+  const defT=ctx0||(ip.settings.actTrade&&!ip.settings.hasRaw?'goods':'raw');
   const hasTtn=docs.some(d=>d.ttn||d.lines.some(l=>l.priceGross!=null));
   /* сопоставление с расходами, уже внесёнными по банковской выписке: чтобы документ не создал вторую операцию */
   const MM=new Map(),usedOp=new Set();
@@ -19405,7 +19416,7 @@ function docImportPreview(docs){
     if(f.payMode.value==='doc')x.pays=[{date:x.date,sum:docTotal(x),doc:DK[x.dtype]+' (подтверждает оплату)'}];
     {const mo=MM.get(d);if(mo&&DEC.get(d)==='link'){x.pays=[{id:uid(),date:mo.date,sum:r2(Math.min(docTotal(x),+mo.sum||0)),doc:'п/п '+(mo.payNo||mo.docNo||'б/н')+' (выписка, расход уже внесён в журнал)',bankKey:mo.bankKey||'',opId:mo.id,noOp:true}];linked++}}
     if(d._orig){x.esch=d._orig;ip.eschSeen=ip.eschSeen||{};ip.eschSeen[d._orig]=todayISO();ip.eschLast=todayISO();if(d._ct&&!x.ct)x.ct=d._ct}
-    x.src='xl';ip.docs.push(x);try{ctLearn(ip,x.supplier,x.ct,'supplier');{const cpx=cpUpsert(ip,x.supplier,d.unp||'','supplier');if(cpx){const got=cpFillReq(cpx,d);if(got.length)toast('Реквизиты контрагента «'+cpx.name+'» заполнены: '+got.join(', '),6000)}}['note','wn','wg','pl','shp','csg','pf','pt','car','trl','drv','bas'].forEach(f=>{if(d[f])x[f]=d[f]});docWeights(x)}catch(e){}docApply(ip,x).forEach(w=>whAll.add(w))});
+    x.src='xl';ip.docs.push(x);try{ctLearn(ip,x.supplier,x.ct,'supplier');{const cpx=cpUpsert(ip,x.supplier,d.unp||'','supplier');if(cpx){const got=cpFillReq(cpx,d);if(got.length)toast('Реквизиты контрагента «'+cpx.name+'» заполнены: '+got.join(', '),6000)}}['bk','note','wn','wg','pl','shp','csg','pf','pt','car','trl','drv','bas'].forEach(f=>{if(d[f])x[f]=d[f]});docWeights(x)}catch(e){}docApply(ip,x).forEach(w=>whAll.add(w))});
     root.innerHTML='';try{const nt=tripCargoSync(ip);if(nt)toast('Из накладных рассчитана транспортная работа (т·км) в путевых листах: '+nt,6000);ctCheckSoon()}catch(e){}
     const tset=new Set(fresh.flatMap(d=>d.lines.map(l=>tmap[l.name])));
     if(fresh.length&&route()==='book'&&ui.bk!=='docs'){
@@ -35348,22 +35359,36 @@ function eschParse(text,fname){
   });
   return {o};
 }
+/* 5182: код из 5 цифр это ОКЭД (услуга, работа), из 4, 6, 8 и 10 цифр это ТН ВЭД (товар); нули и прочерки не код */
+window.eschCodes=function(a,b){const f=x=>{const s=String(x==null?'':x).replace(/[\s.]/g,'');return /^\d{4,10}$/.test(s)&&!/^0+$/.test(s)?s:''};let tn=f(a),ok=f(b);if(tn&&tn.length===5){ok=ok||tn;tn=''}if(tn&&tn===ok)ok='';return {tn,ok}};
+/* услуга или товар: название, коды, документ-основание. t: 'svc' | 'goods' | '' (признаков мало) */
+const W0='(^|[^а-яё])',SVW=new RegExp(W0+'(услуг|работ[аыу]?($|[^а-яё])|выполнен|оказан|ремонт(?!н)|обслуживани|техобслуж|аренд|субаренд|консультац|консультир|абонентск|абонемент|абонплат|плата за|вознагражден|комисси|эквайринг|процессинг|интернет($|[^а-яё-])|доступ к|(связь|связи)($|[^а-яё])|телефонн|трафик|хостинг|домен|размещени|доставк|перевоз|экспедир|пересылк|почтов|вывоз|обращение с|захоронени|твердые коммунальн|тко($|[^а-яё])|охран|страхов|обучени|семинар|подписк|лицензи|сопровождени|техническ[а-яё]* поддержк|техподдержк|коммунальн|возмещени|содержани|эксплуатац|уборк|стирк|химчистк|монтаж|установк|настройк|наладк|диагностик|поверк|испытани|сертификац|декларирован|экспертиз|оценк|юридическ|нотариальн|бухгалтерск|аудит|медосмотр|медицинск[а-яё]* осмотр|дезинфекци[яиюе]($|[^а-яё])|дератизац|инкассац|ведение сч|расчетно-кассов|расчётно-кассов|рко($|[^а-яё])|предоставлени|госпошлин|проживани|проезд|парковк|мойка авт|шиномонтаж|техосмотр|изготовление|печать|разработк|публикац|реклама($|[^а-яё])|обработка|лаборатор|исследовани|прав[оа]? (использ|пользов)|(sms|смс)($|[^а-яёa-z]))','i'),
+ ENW=/тепл(ов[а-яё]*|о)\s*(энерги|снабж)|теплоснабж|отоплени|электр(ическ[а-яё]*\s*|о)энерги|электроснабж|водоснабж|водоотвед|канализац|горяч[а-яё]* вод[аыуе]|холодн[а-яё]* вод[аыуе]|газоснабж|природн[а-яё]* газ/i;
+window.eschCls=function(name,o){o=o||{};const n=String(name||''),b=String(o.basis||''),nk=/накладн|ттн|тн-?\s?2|товарно/i.test(b),ak=/(^|[^а-яё])акт/i.test(b)&&!/при[её]ма?\s?-?\s?передач/i.test(b)&&!nk;
+  if(ENW.test(n))return {t:'svc',why:'энергия, вода, коммунальные услуги'};
+  if(ak)return {t:'svc',why:'основание: акт выполненных работ (услуг)'};
+  if(o.tn)return {t:'goods',why:'в ЭСЧФ указан код товара (ТН ВЭД '+o.tn+')'};
+  if(SVW.test(n))return {t:'svc',why:'по названию это услуга или работа'};
+  if(nk)return {t:'goods',why:'основание: накладная'};
+  if(o.ok)return {t:'svc',why:'в ЭСЧФ указан код услуги (ОКЭД '+o.ok+')'};
+  return {t:'',why:''}};
 /* ЭСЧФ -> документ для docImportPreview */
 function eschToDoc(o){
-  const lines=[];
+  const lines=[],kdB=o._kd||(o.docs||[]).map(x=>x.kind).filter(Boolean).join('; ');
   o.lines.forEach(L=>{
     const q=isFinite(L.cnt)?L.cnt:1,net=isFinite(L.cost)?L.cost:(isFinite(L.price)?L.price*q:0);
-    const svc0=!L.code&&(!!L.oced||!(L.cnt>0)||/^(услуг|работ|ремонт|обслуживан|аренд|информационн|консультац)/i.test(L.name));
+    const cd=eschCodes(L.code,L.oced),cl=eschCls(L.name,{tn:cd.tn,ok:cd.ok,basis:kdB}),svc0=cl.t?cl.t==='svc':!(L.cnt>0);
     const ln={name:L.name,unit:L.unit||(svc0?'усл.':'шт.'),qty:q,price:r6(net/q)};
     if(L.sv>0.004&&isFinite(L.cv)){ln.priceNet=r6(net/q);ln.priceGross=r6(L.cv/q);ln.vat=Math.round(L.sv*100)/100;ln.vr=isFinite(L.rate)&&L.rate>0?L.rate:Math.round(L.sv/net*100);ln.price=ln.priceGross}
     else ln.vr=0;
-    ln._svc=!L.code&&(!!L.oced||!(L.cnt>0)||/^(услуг|работ|ремонт|обслуживан|аренд|информационн|консультац)/i.test(L.name));
+    ln._svc=svc0;if(cd.tn)ln.tn=cd.tn;if(cd.ok)ln.ok=cd.ok;
     lines.push(ln)});
   const docsTxt=o.docs.map(x=>[x.kind,x.no?'№ '+x.no:'',x.date?'от '+x.date.split('-').reverse().join('.'):''].filter(Boolean).join(' ')).join('; ');
   const bas=(o.docs||[]).find(x=>x.no&&!/договор|контракт|соглашен|счет|счёт/i.test(x.kind||''))||null;
   let dk0=(lines.length&&lines.every(l=>l._svc))?'act':'sf';
   if(bas){if(/накладн|ттн|товарно/i.test(bas.kind||''))dk0='nakl';else if(/акт/i.test(bas.kind||''))dk0='act'}
-  const d={date:(bas&&bas.date)||o.dateTr||o.dateIs,no:bas?bas.no:o.number,supplier:o.pName,unp:o.pUnp,addr:o.pAddr,dk:dk0,ttn:true,lines,
+  if(lines.length&&lines.every(l=>l._svc))dk0='act';else if(dk0==='act')dk0='nakl';
+  const d={bk:kdB,date:(bas&&bas.date)||o.dateTr||o.dateIs,no:bas?bas.no:o.number,supplier:o.pName,unp:o.pUnp,addr:o.pAddr,dk:dk0,ttn:true,lines,
     tot:isFinite(o.totalCostVat)?o.totalCostVat:0,
     note:['ЭСЧФ № '+o.number+(o.dateIs?' от '+o.dateIs.split('-').reverse().join('.'):''),o.contract?'Договор '+o.contract:'',docsTxt?'Основание: '+docsTxt:'',o.descr||''].filter(Boolean).join('. '),warn:[]};
   return d;
@@ -35407,8 +35432,8 @@ function eschSummary(res){
 }
 function eschRun(res,ip){
   if(!res.docs.length){eschMsg('Нечего загружать',eschSummary(res)+(res.total?'':' Выберите папку, куда программа портала сохраняет входящие ЭСЧФ (файлы invoice-….xml), либо сами эти файлы.'));return}
-  const nom=ip.nom=ip.nom||{},svcSet=new Set();
-  res.docs.forEach(d=>d.lines.forEach(l=>{if(l._svc)svcSet.add(l.name);delete l._svc}));
+  const nom=ip.nom=ip.nom||{},okN=ip.nomOk||{},svcSet=new Set();
+  res.docs.forEach(d=>d.lines.forEach(l=>{const k=dtKey(l.name);if(!okN[k]){if(l._svc)nom[k]='svc';else if(nom[k]==='svc')delete nom[k]}delete l._svc}));
   svcSet.forEach(n=>{try{const k=dtKey(n);if(!nom[k])nom[k]='svc'}catch(e){}});
   const first=res.docs[0];first.warn=[eschSummary(res)+' Номер и дата документа взяты из акта или накладной ЭСЧФ, основание записано в примечание, договор из ЭСЧФ записывается в документ и в карточку поставщика. Подпись и статус ЭСЧФ приложение не проверяет.'].concat(first.warn||[]);
   const nums=res.docs.map(d=>({no:d.no,date:d.date,orig:d._orig,ct:d._ct||''}));
@@ -35490,6 +35515,7 @@ function eschOpen(){
     ${canDir?`<button class="${h?'ghost':'red'}" data-esch="dir">Выбрать папку с ЭСЧФ (запомнить)</button>`:`<button class="red" data-esch="dirin">Выбрать папку с ЭСЧФ</button>`}
     <button class="ghost" data-esch="files">Выбрать файлы XML</button>
     <button class="ghost" data-escrep="1">Отчёт архива ЭСЧФ (Excel): входящие и исходящие</button>
+    <button class="ghost" data-evopen="1">Проверить виды: услуги, материалы, накладные</button>
     <button class="ghost" data-esch="bat">Скачать «Получить ЭСЧФ» для УНП ${esc(ip.unp||'(не заполнен)')}</button>
     <button class="ghost" data-act="close">Закрыть</button></div>
     <details class="noOne escd" style="margin:8px 0"><summary><b>Зачем это нужно</b></summary><div class="hint">Приложение читает XML-файлы входящих электронных счетов-фактур, которые программа портала (Avest) сохранила на вашем компьютере, и готовит из них документы поступления: поставщик находится по УНП, строки берутся из ЭСЧФ. Файлы разбираются у вас в браузере и никуда не отправляются. Перед записью вы проверите документы и типы строк.</div></details>
@@ -35506,7 +35532,7 @@ document.addEventListener('click',async e=>{
     let a2=a;
     if(a==='open'){eschOpen();return}
     if(/^go-/.test(a)){const k=a.slice(3);const root=document.getElementById('modalRoot');if(root)root.innerHTML='';
-      if(k==='docs'){ui.dh=Object.assign(ui.dh||{},{g:'all',m:'',y:'all',q:'',k:'',n:40})}
+      if(k==='docs'){ui.dh=Object.assign(ui.dh||{},{g:'in',m:'',y:'all',q:'',k:'',n:40});ui.pcT='reg'}
       ui.bk=k;location.hash='#/book';try{render(true)}catch(er){}window.scrollTo(0,0);return}
     if(a==='folder'){eschOpen();return}
     if(a==='fr-del'){if(FR&&FR.id===ip.id)eschForeignDel(ip);return}
@@ -35527,7 +35553,9 @@ document.addEventListener('click',async e=>{
       if(old&&!(old.pays||[]).length){try{docRemove(ip,old.id)}catch(er){}ip.docs=ip.docs.filter(x=>x!==old);if(ip.eschSeen)delete ip.eschSeen[d._orig];rn++}});
       if(rn){res.renum=rn;save()}}
     if(fresh){const seen=ip.eschSeen||{};const keep=[];res.docs.forEach(d=>{if(seen[d._orig])res.seenSkip++;else keep.push(d)});res.docs=keep}
+    {const nw=[];res.docs.forEach(d=>{if((ip.docs||[]).some(x=>x.esch===d._orig)){eschEnrich(ip,d._orig,d.lines.map(l=>({name:l.name,code:l.tn,oced:l.ok})),d.bk);if(!fresh||!(ip.eschSeen||{})[d._orig])res.seenSkip++}else nw.push(d)});res.docs=nw}
     if(res.foreign.length){eschForeign(res,ip);return}
+    if(!res.docs.length&&res.seenSkip){const c0=eschRev.count(ip);save();if(c0.n||c0.k){eschRev.open('Все ЭСЧФ из папки уже загружены ('+res.seenSkip+'), второй раз документы не создаются. Коды из файлов учтены.');return}}
     eschRun(res,ip);
   }catch(err){console.error(err);toast('Не удалось прочитать ЭСЧФ: '+(err&&err.message||err),6000)}
 },true);
@@ -35714,16 +35742,17 @@ function inDocs(rep,ip,res){
   let noNo=0;
   byEsch(rep.rows).forEach((L,esch)=>{
     res.total++;
+    if(have.has(esch)){const p0=L.find(x=>docNo(x))||L[0];eschEnrich(ip,esch,L.map(x=>({name:x.item,code:x.tnved,oced:x.oked})),kindOf(p0))}
     if(seen[esch]||have.has(esch)){res.seenSkip++;return}
     const r0=L[0],lines=L.map(x=>{const sv=x.vat>0?x.vat:0,net=R2(x.cv-sv);
       return {name:x.item||'Товары (работы, услуги) по ЭСЧФ',code:x.tnved,oced:x.oked,uc:NaN,unit:'',cnt:NaN,price:NaN,cost:net,rate:x.rate,rt:'',sv,cv:x.cv}});
     const bas=L.find(x=>docNo(x));
     const o={file:'',number:esch,type:'ORIGINAL',dateTr:r0.dOp,dateIs:r0.dIs,pUnp:r0.unp,pName:r0.name,pAddr:'',rUnp:'',rName:'',vendor:'',docs:[],
       contract:ctTxt(L.find(x=>x.ctNo||x.ctDate)||r0),descr:'',lines,totalCostVat:R2(L.reduce((a,x)=>a+x.cv,0)),totalVat:R2(L.reduce((a,x)=>a+x.vat,0))};
-    const d=__eschI.toDoc(o);
-    const pb=bas||r0,dn=docNo(pb),kd=kindOf(pb);
+    const pb=bas||r0,dn=docNo(pb),kd=kindOf(pb);o._kd=kd;
+    const d=__eschI.toDoc(o),allS=d.lines.length&&d.lines.every(l=>l._svc);
     d.no=dn||'б/н';d.date=pb.ddate||r0.dOp||r0.dIs;if(!dn)noNo++;
-    if(/накладн|ттн|тн-?\s?2|товарно/i.test(kd))d.dk='nakl';else if(/счет|счёт/i.test(kd))d.dk='sf';else if(/(^|[^а-я])акт/i.test(kd))d.dk='act';
+    if(allS)d.dk='act';else if(/счет|счёт/i.test(kd)&&!/накладн|ттн/i.test(kd))d.dk='sf';else d.dk='nakl';
     d.note=['ЭСЧФ № '+esch+(r0.dIs?' от '+dmy_(r0.dIs):''),o.contract?'Договор '+o.contract:'',kd?'Основание: '+kd+(dn?' № '+dn:' без номера')+(pb.ddate?' от '+dmy_(pb.ddate):''):'',pb.extra||''].filter(Boolean).join('. ');
     d.warn=d.warn||[];
     d._orig=esch;d._ct=o.contract||'';res.docs.push(d)});
@@ -35734,7 +35763,7 @@ function outPlan(rep,ip){
   const have=new Set((ip.prn||[]).map(x=>x.eschNo).filter(Boolean)),plan=[];let skip=0;
   byEsch(rep.rows).forEach((L,esch)=>{
     if(have.has(esch)||(ip.eschSeen||{})['out|'+esch]){skip++;return}
-    const r0=L[0],goods=L.some(x=>x.tnved),vatSum=R2(L.reduce((a,x)=>a+(x.vat>0?x.vat:0),0)),pb=L.find(x=>docNo(x))||r0,dn=docNo(pb),date=pb.ddate||r0.dOp||r0.dIs;
+    const r0=L[0],goods=L.some(x=>{const cd=eschCodes(x.tnved,x.oked);return eschCls(x.item,{tn:cd.tn,ok:cd.ok,basis:kindOf(x)}).t==='goods'}),vatSum=R2(L.reduce((a,x)=>a+(x.vat>0?x.vat:0),0)),pb=L.find(x=>docNo(x))||r0,dn=docNo(pb),date=pb.ddate||r0.dOp||r0.dIs;
     const rate=(L.find(x=>x.vat>0)||{}).rate,ct=ctTxt(L.find(x=>x.ctNo||x.ctDate)||r0),party=r0.name+(r0.unp?', УНП '+r0.unp:'');
     const rows=L.map(x=>{const net=R2(x.cv-(x.vat>0?x.vat:0)),vr=x.vat>0&&isFinite(x.rate)?String(x.rate):'0';
       return goods?{name:x.item,unit:'шт.',qty:'1',price:String(net).replace('.',','),vat:vr,note:''}:{name:x.item,unit:'усл.',qty:'1',price:String(net).replace('.',',')}});
@@ -35772,6 +35801,7 @@ function inOpen(rep,ip,fname){
   const res={docs:[],origNo:[],out:[],extra:[],bad:[],seenSkip:0,total:0,foreign:[]};
   if(rep.annul.length)res.extra.push('аннулировано на портале: '+rep.annul.length);
   inDocs(rep,ip,res);
+  if(!res.docs.length&&res.seenSkip){const c0=eschRev.count(ip);save();if(c0.n||c0.k){eschRev.open('Все ЭСЧФ из отчёта уже загружены ('+res.seenSkip+'), второй раз документы не создаются. Коды из файла учтены.');return}}
   if(!res.docs.length){__eschI.msg('Нечего загружать',(res.total?'Все ЭСЧФ из отчёта уже загружены ранее ('+res.seenSkip+').':'В отчёте нет строк с ЭСЧФ. Проверьте, что выбран отчёт 2.1 «Полученные счета-фактуры за период в разрезе товарных строк».'));return}
   const w='Отчёт архива «'+(fname||'')+'»: в нём нет количества и единиц измерения, поэтому в каждой строке количество 1, цена равна стоимости. Проверьте типы строк (товар, материал, услуга) и при необходимости поправьте количество по накладной.';
   res.docs[0].warn=[w].concat(res.docs[0].warn||[]);
@@ -48392,6 +48422,75 @@ const _et=window.empTabHtml;if(_et)window.empTabHtml=function(ip){let h=_et.appl
 HELP_ADD['Порядок работы: привести в порядок авансовые отчёты']='<p><b>1.</b> Сохраните резервную копию и удалите пробные записи.</p><p><b>2.</b> Выберите год. Начинайте с самого раннего и не переходите к следующему, пока не сойдутся остатки.</p><p><b>3.</b> «Документы» → «Авансовые отчёты» → «+ Добавить лицо»: внесите держателей карт, ФИО полностью.</p><p><b>4.</b> «Банк» → «Загрузить»: выписки по корпоративным картам. У каждой карты укажите держателя: сам ИП или подотчётное лицо. Сверьте остаток с банком.</p><p><b>5.</b> Там же загрузите выписки расчётных счетов. Держатели зачислений на карту подставятся сами.</p><p><b>6.</b> Загрузите чеки и накладные, каждому плательщику отдельный файл. В поле «Кто оплатил покупку» выберите ИП или подотчётное лицо.</p><p><b>7.</b> В карточке лица нажмите «Открыть сверку» и привяжите чеки, у которых сумма отличается от оплаты.</p><p><b>8.</b> Нажмите «Предложить авансовые отчёты», проверьте и создайте.</p><p><b>9.</b> Закройте оплаты без чеков: возврат в кассу или личные расходы ИП.</p><p><b>10.</b> Проверьте: «Осталось закрыть» равно нулю, остаток карты совпадает с банком. Сохраните резервную копию.</p>';
 HELP_ORDER[0][1].unshift('Порядок работы: привести в порядок авансовые отчёты');
 })()}catch(e){console.warn('5178',e)}
+
+try{const st=document.createElement('style');st.textContent='details[data-dhk] .op .s{white-space:normal!important}details[data-dhk] .op .s button{white-space:nowrap}';document.head.appendChild(st)}catch(e){}
+/* 5181: справка */
+try{HELP_ADD['Документы по месяцам']='<p>В «Документах» списки разложены по месяцам. Раскройте раздел («Покупки», «Касса», «Реализация» и другие), внутри будут месяцы: сколько документов и на какую сумму. Нажмите на нужный месяц, и откроются только его документы. Если в месяце документы разных видов, они идут группами: акты отдельно, накладные отдельно.</p><p>Какие месяцы раскрыты, приложение помнит, пока вы не обновите страницу. Если документов в разделе не больше пяти, они показаны без месяцев. При поиске и при выборе месяца в фильтре документы раскрываются сразу. Приходные и расходные ордера лежат в разделе «Касса», в «Покупках» только документы поставщиков.</p>';HELP_ORDER[0][1].push('Документы по месяцам')}catch(e){console.warn('5181',e)}
+
+/* ===== 5182 (3.1188): проверка видов у документов из ЭСЧФ: услуга, материал, товар; акт или накладная ===== */
+try{(function(){
+const E=x=>esc(String(x==null?'':x));
+const basis=d=>d.bk||((String(d.note||'').match(/Основание: (.*)$/)||[])[1]||'');
+const defG=ip=>ip.settings&&ip.settings.actTrade&&!ip.settings.hasRaw?'goods':'raw';
+const guessG=(ip,l)=>{try{const g=advGuess(l.name,docLine(l),l.qty),t=g&&g.sure&&ADV_KT[g.k];if(t==='mbp'||t==='raw')return defG(ip)==='goods'&&t==='raw'?'goods':t}catch(e){}return defG(ip)};
+/* строки документов из ЭСЧФ, собранные по наименованию */
+function scan(ip){const G=new Map(),ok=ip.nomOk||{};
+  (ip.docs||[]).forEach(d=>{if(!d.esch)return;const b=basis(d);(d.lines||[]).forEach((l,i)=>{if(!DT[l.type]||l.type==='skip')return;
+    const c=eschCls(l.name,{tn:l.tn,ok:l.ok,basis:b||(d.dtype==='act'&&l.type!=='svc'?'акт':'')}),k0=dtKey(l.name);let to=l.type;
+    if(ok[k0]!==l.type){if(c.t==='svc'&&l.type!=='svc'&&l.type!=='os')to='svc';else if(c.t==='goods'&&l.type==='svc')to=guessG(ip,l)}
+    const key=k0+'|'+l.type+'|'+to,g=G.get(key)||{name:l.name,from:l.type,to,why:c.why,sure:!!c.t,L:[],sum:0,sup:new Set(),bas:new Set()};
+    g.L.push([d,i]);g.sum+=docLine(l);if(d.supplier)g.sup.add(d.supplier);if(b)g.bas.add(b);G.set(key,g)})});
+  return [...G.values()]}
+/* вид документа по его строкам */
+function kindFix(d){const L=(d.lines||[]).filter(l=>l.type!=='skip');if(!L.length)return d.dtype;const sv=L.every(l=>l.type==='svc'),no=L.every(l=>l.type!=='svc'),b=basis(d);
+  if(sv&&d.dtype==='nakl')return 'act';if(sv&&d.dtype==='sf')return 'act';
+  if(no&&d.dtype==='act')return 'nakl';if(!sv&&d.dtype!=='nakl'&&/накладн|ттн|тн-?\s?2|товарно/i.test(b))return 'nakl';return d.dtype}
+const wrongKind=ip=>(ip.docs||[]).filter(d=>d.esch&&kindFix(d)!==d.dtype);
+const count=ip=>{const S=scan(ip).filter(g=>g.from!==g.to);return {n:S.reduce((a,g)=>a+g.L.length,0),k:wrongKind(ip).length}};
+/* применить: M = Map(документ -> [[номер строки, новый тип]]) */
+function apply(ip,M){const bad=[];let n=0,kd=0;const vio=()=>{try{return new Set(window.tmcVio(ip).map(x=>x.key))}catch(e){return new Set()}};
+  let b0=vio();
+  M.forEach((ch,d)=>{const old=ch.map(([i])=>d.lines[i].type),odt=d.dtype;
+    if(ch.length){let sold=false;try{const ids=new Set(gbData(ip).lines.filter(l=>l.docId===d.id).map(l=>l.id));sold=ids.size&&gbData(ip).sales.concat(gbData(ip).loss).some(s=>ids.has(s.lineId))}catch(e){}
+      if(sold){bad.push(d);return}
+      ch.forEach(([i,t])=>{d.lines[i].type=t});d.dtype=kindFix(d);docApply(ip,d);
+      const b1=vio();if([...b1].some(k=>!b0.has(k))){ch.forEach(([i],j)=>{d.lines[i].type=old[j]});d.dtype=odt;docApply(ip,d);b0=vio();bad.push(d);return}
+      b0=b1;n+=ch.length}
+    else d.dtype=kindFix(d);
+    if(d.dtype!==odt)kd++});
+  return {n,kd,bad}}
+function open(note){const ip=cur(),root=document.getElementById('modalRoot'),A=scan(ip),nD=(ip.docs||[]).filter(d=>d.esch).length;
+  const S1=A.filter(g=>g.from!==g.to).sort((a,b)=>b.sum-a.sum),S2=A.filter(g=>g.from===g.to&&!g.sure&&(ip.nomOk||{})[dtKey(g.name)]!==g.from).sort((a,b)=>b.sum-a.sum),S3=A.filter(g=>!S1.includes(g)&&!S2.includes(g)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')),ALL=[...S1,...S2,...S3],wk=wrongKind(ip).length;
+  if(!nD){root.innerHTML='<div class="modal"><div class="sheet"><h2>Проверка видов</h2><p>Документов из ЭСЧФ в этом профиле пока нет.</p><div class="row"><button class="red" data-act="close">Понятно</button></div></div></div>';return}
+  const row=g=>{const i=ALL.indexOf(g),b=[...g.bas].map(x=>x.replace(/\s*№.*$/,'')).filter(Boolean)[0]||'';
+    return `<div style="padding:8px 0;border-bottom:1px solid #eadfb8"><div style="font-weight:700;font-size:14px">${E(String(g.name).slice(0,140))}</div><div style="font-size:12.5px;color:#555;margin:2px 0 4px">${E([...g.sup].slice(0,2).join(', '))}${g.sup.size>2?' и ещё '+(g.sup.size-2):''} · строк: ${g.L.length} · ${fmt(r2(g.sum))} руб.${b?' · основание: '+E(b):''}<br>Сейчас: <b>${E(DT[g.from])}</b>${g.from!==g.to?'. Признак: '+E(g.why):''}</div><select data-evk="${i}">${Object.keys(DT).filter(k=>k!=='skip'||g.from==='skip').map(k=>`<option value="${k}" ${k===g.to?'selected':''}>${E(DT[k])}</option>`).join('')}</select></div>`};
+  const sec=(t,L,h,op)=>L.length?`<details class="noOne" style="margin:10px 0" ${op?'open':''}><summary><b>${t}: ${L.length}</b>${op?'':' <span style="font-size:12.5px;color:#6a5200">нажмите, чтобы раскрыть</span>'}</summary>${h?`<div style="font-size:13px;margin:6px 0">${h}</div>`:''}<div style="max-height:46vh;overflow:auto">${L.map(row).join('')}</div></details>`:'';
+  root.innerHTML=`<div class="modal"><div class="sheet" data-evw="1" style="max-width:760px"><h2>Проверка видов: услуги, материалы, накладные</h2>${note?`<p>${E(note)}</p>`:''}
+   <p style="font-size:14px">Проверено документов из ЭСЧФ: ${nD}, за все годы. ${S1.length?'Ниже то, что записано не туда. Посмотрите предложенный вид, при необходимости выберите другой и нажмите «Исправить».':'По наименованиям, кодам и основаниям расхождений не нашлось.'}${wk?' Вид документа (акт или накладная) поправится, документов: '+wk+'.':''}</p>
+   ${sec('Предлагаю исправить',S1,'',true)}${sec('Мало признаков, проверьте сами',S2,'Здесь по названию, кодам и основанию нельзя уверенно сказать, услуга это или товар.',!S1.length)}${sec('Остальные',S3,'',false)}
+   <div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="red" id="evOk">Исправить</button><button type="button" class="ghost" id="evNo">Оставить как есть</button></div></div></div>`;
+  root.querySelector('#evNo').onclick=()=>{root.innerHTML=''};
+  root.querySelector('#evOk').onclick=()=>{const M=new Map(),N=ip.nom=ip.nom||{},K=ip.nomOk=ip.nomOk||{},V={};
+    root.querySelectorAll('[data-evk]').forEach(s=>{V[s.dataset.evk]=s.value});
+    ALL.forEach((g,i)=>{const t=V[i];if(!t)return;if(S1.includes(g)||t!==g.from){N[dtKey(g.name)]=t;K[dtKey(g.name)]=t}
+      if(t!==g.from)g.L.forEach(([d,j])=>{if(!M.has(d))M.set(d,[]);M.get(d).push([j,t])})});
+    wrongKind(ip).forEach(d=>{if(!M.has(d))M.set(d,[])});
+    const R=apply(ip,M);R.bad.forEach(d=>d.lines.forEach(l=>{delete K[dtKey(l.name)]}));save();try{render(true)}catch(e){}
+    root.innerHTML=`<div class="modal"><div class="sheet"><h2>Виды исправлены</h2><p>Строк исправлено: <b>${R.n}</b>. Вид документа изменён: <b>${R.kd}</b>. Книги пересчитаны, оплаты сохранены.</p>${R.bad.length?`<div class="warn amber"><b>Не изменены документы: ${R.bad.length}.</b> По ним уже есть списание или продажа: ${E(R.bad.slice(0,6).map(d=>docLabel(d)).join('; '))}${R.bad.length>6?' и другие':''}. Сначала удалите списание, потом повторите проверку.</div>`:''}<div class="row"><button type="button" class="red" data-act="close">Понятно</button></div></div></div>`}}
+window.eschRev={open,scan,count,apply,kindFix};
+/* дополнить уже загруженный документ кодами и основанием из файла */
+window.eschEnrich=function(ip,no,L,bk){const d=(ip.docs||[]).find(x=>x.esch===no);if(!d)return false;if(bk&&!d.bk)d.bk=bk;
+  (d.lines||[]).forEach((l,i)=>{const s=L.find(x=>dtKey(x.name)===dtKey(l.name))||(L.length===d.lines.length?L[i]:null);if(!s)return;const c=eschCodes(s.code,s.oced);if(c.tn)l.tn=c.tn;if(c.ok)l.ok=c.ok});return true};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-evopen]');if(!b)return;e.preventDefault();e.stopPropagation();open()},true);
+/* ручной выбор вида в окне загрузки важнее автоматического */
+document.addEventListener('change',e=>{const s=e.target;if(!s||!s.closest||!s.closest('#di'))return;const mark=x=>{const n=x.previousElementSibling;if(!n)return;const ip=cur();ip.nomOk=ip.nomOk||{};ip.nomOk[dtKey(n.textContent)]=x.value};
+  if(/^t\d+$/.test(s.name||''))mark(s);else if(s.id==='diAll'&&s.value)setTimeout(()=>s.closest('#di').querySelectorAll('select[name]').forEach(x=>{if(/^t\d+$/.test(x.name))mark(x)}),0)},true);
+/* подсказка в журнале документов */
+const _dh=docHub;docHub=function(ip){const h=_dh.apply(this,arguments);try{if(typeof h!=='string'||!ui.dh||!['all','in'].includes(ui.dh.g||'all'))return h;
+  const A='<button class="link" data-act="dh-fold" data-v="1">',i=h.indexOf(A);if(i<0)return h;const c=count(ip);if(!c.n&&!c.k)return h;const j=h.lastIndexOf('<div',i);
+  return h.slice(0,j)+`<div class="card noprint" style="margin-bottom:8px;border-left:4px solid #D4AF37"><b>Проверьте документы из ЭСЧФ</b><div style="font-size:13px;margin:4px 0 8px">${c.n?'Похоже, записаны не туда строк: '+c.n+' (услуги в материалах или материалы в услугах). ':''}${c.k?'Акт и накладная перепутаны в документах: '+c.k+'.':''}</div><button type="button" class="sm" data-evopen="1">Проверить и исправить</button></div>`+h.slice(j)}catch(e){console.warn('5182',e)}return h};
+HELP_ADD['ЭСЧФ: услуги попали в материалы, накладные в акты']='<p>При загрузке ЭСЧФ приложение само решает, услуга это или товар. Оно смотрит на название (услуга, ремонт, аренда, связь, энергия, комиссия), на коды (ТН ВЭД у товара, ОКЭД у услуги) и на документ-основание (акт или накладная).</p><p><b>Если что-то записано не туда.</b> Загружать файлы заново не нужно. Откройте «Документы» → «Покупки» → «Журнал документов» и нажмите «Проверить и исправить», либо «Загрузить из ЭСЧФ» → «Проверить виды». Откроется список наименований: что записано сейчас и что предлагается. Нажмите «Исправить»: услуги уйдут из книги сырья, материалы появятся в ней, акты и накладные станут на свои места. Оплаты сохранятся.</p><p>Приложение запоминает ваш выбор для каждого названия. Если материал уже списан или товар продан, такой документ не меняется: сначала удалите списание.</p><p>Если выбрать тот же файл ЭСЧФ ещё раз, документы второй раз не появятся, но коды из файла дополнят уже загруженные, и проверка станет точнее.</p>';HELP_ORDER[0][1].push('ЭСЧФ: услуги попали в материалы, накладные в акты');
+})()}catch(e){console.warn('5182',e)}
 
 </script>
 <style id="club4Css">
